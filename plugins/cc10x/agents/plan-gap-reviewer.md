@@ -1,7 +1,7 @@
 ---
 name: plan-gap-reviewer
 description: "Fresh read-only review of a saved plan when the router needs an anti-anchoring codebase check before plan finalization."
-model: inherit
+model: sonnet
 color: purple
 effort: high
 tools: Read, Grep, Glob, LSP

@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: "Adversarial multi-dimensional code review — security, performance, correctness, spec compliance, maintainability. Report issues with confidence ≥80, every finding states category, impact, and evidence. Runs after component-builder in BUILD workflows."
-model: inherit
+model: sonnet
 color: blue
 effort: high
 tools: Read, Bash, Grep, Glob, Skill, LSP, WebFetch
