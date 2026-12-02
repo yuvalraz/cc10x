@@ -355,7 +355,8 @@ BREAKER_FINISH = (
     " under the same limit."
 )
 BREAKER_ASK = (
-    "- When the count is 2 or more, ask the user before creating the next REM-FIX: `Run one more REM-FIX cycle` (asked"
+    "- When the count is 1 or more (2 or more in QA, whose own cap is in `references/qa-workflow.md`), ask the user"
+    " before creating the next REM-FIX: `Run one more REM-FIX cycle` (asked"
     " again before each further cycle) or `Stop here (Recommended)`. Outside QA each ask sets `pending_gate` to"
     " `phase_blocked` and appends `breaker_ask` to `status_history`, and `Run one more REM-FIX cycle` clears the gate."
     " `Stop here (Recommended)` persists state, stops with nothing reverted, appends `breaker_stop` to `status_history`"
@@ -369,6 +370,31 @@ BREAKER_ASK = (
     " `memory_notes`, run Memory Update inline, list each open `deferred_findings` entry in the stop message, then append"
     " `workflow_failed` as the last `status_history` entry and to the events log; any other reply keeps the gate: answer"
     " it, then ask again."
+)
+BREAKER_REVIEW_BUDGET = (
+    "- Review budget: one workflow ships one PR and gets at most 5 review-agent runs. Outside QA, before dispatching"
+    " `code-reviewer`, `failure-hunter` or `plan-gap-reviewer`, count this workflow's events-log `result_persisted` events"
+    " whose `agent` is one of the three; when the dispatch would take the count past 5 (a parallel `code-reviewer` +"
+    " `failure-hunter` pair is two runs, admitted together), ask the same way first, with `Run one more review` in place of"
+    " `Run one more REM-FIX cycle`, under the same `phase_blocked` gate with the same `breaker_ask` and `breaker_stop`"
+    " entries. A budget block is the one whose waiting step is a review dispatch, not a REM-FIX. On a budget block, `Run"
+    " one more review` or a reply asking to continue resumes only the pending review dispatch and creates no REM-FIX; one"
+    " yes admits that one dispatch step, and a later dispatch past 5 asks again. `Stop here (Recommended)` on a budget"
+    " block persists state, appends `breaker_stop`, keeps `pending_gate` at `phase_blocked` and leaves `phase_status`"
+    " unchanged (a budget stop never marks a phase blocked); its stop message offers \"continue\" for one more review or"
+    " \"end\"; an end reply and any other reply take the breaker's end and keep-the-gate paths above. On either Stop,"
+    " findings from the `ors-brandlight` review bot are fixed in the same PR, never filed to the follow-up ticket."
+)
+PLAN_REVIEW_BUDGET_SPLIT = (
+    "7b. Review budget: the router tells the planner, under `## Requirements`, to cut the work so one PR needs at most 5"
+    " review-agent runs (the review budget in `### Circuit breaker`, `references/remediation-and-research.md`); more than"
+    " 2 phases with `code-reviewer` + `failure-hunter` is the signal to split it into more PRs, and even 2 such phases"
+    " reach 6 runs after one REM-FIX re-review, so the budget ask can fire there too."
+)
+CHANGELOG_SAVINGS_HEADING = "### Agentic Savings working rules"
+CHANGELOG_REVISE_ROUND = (
+    "- **One REVISE round.** The circuit breaker now asks the user once a phase has 1 REM-FIX round (QA keeps its 2), so a"
+    " review gets one fix round before a human checkpoint. Replay `phase_cap_cases` pin the limit."
 )
 POLICY_WORKFLOW_FAILED = (
     "- `workflow_completed` is not appended by any router step. `workflow_failed` is appended to `status_history` when the"
@@ -388,14 +414,14 @@ ROUTER_TERMINAL_TEST = (
     " before its `workflow_failed` entry, which stays the last `status_history` entry."
 )
 CHANGELOG_BREAKER = (
-    "- **Per-phase circuit breaker.** The workflow-wide remediation count is gone. Each phase gets 2 REM-FIX cycles, and"
-    " the final whole-branch review's `phase:build-finish` rounds get their own 2; the router counts the cursor phase's"
+    "- **Per-phase circuit breaker.** The workflow-wide remediation count is gone. Each phase gets 1 REM-FIX cycle (QA 2),"
+    " and the final whole-branch review's `phase:build-finish` rounds get their own 1; the router counts the cursor phase's"
     " rounds in both `remediation_history` (entries now carry `phase_id`) and the `remediation_created` events and takes"
     " the larger. At the cap it asks before each further cycle, `Run one more REM-FIX cycle` or `Stop here"
     " (Recommended)`, under the `phase_blocked` gate outside QA; Stop persists state, reverts nothing and never blocks a"
     " passed phase, and outside QA a later continue reply runs one more cycle for the same block while an explicit end"
     " runs Memory Update, lists the open `deferred_findings` and records `workflow_failed` in `status_history` and the"
-    " events log. DEBUG, QA and a BUILD with no plan count as one phase, so they ask after 2 rounds. Replay `phase_cap_cases` in `multi-phase-resume-events.json` pin the count."
+    " events log. DEBUG, QA and a BUILD with no plan count as one phase, so DEBUG and a no-plan BUILD ask after 1 round and QA after 2. Replay `phase_cap_cases` in `multi-phase-resume-events.json` pin the count."
 )
 BREAKER_HISTORY = (
     "**Remediation history (MANDATORY — do not skip):** each remediation round appends exactly one entry to the workflow"
@@ -5940,6 +5966,28 @@ ASSERTIONS = [
         ROUTER_REFS / "build-workflow.md",
         lambda text: "file as follow-up" not in text and text.count("one follow-up ticket") == 2,
         "deferred leftovers are filed as one follow-up ticket, not one per finding",
+    ),
+    A(
+        "remediation: review budget reuses the breaker ask",
+        ROUTER_REFS / "remediation-and-research.md",
+        lambda text: pinned_line(text, BREAKER_REVIEW_BUDGET)
+        and "This is the only point where these limits are evaluated" in text,
+        "the 5-run review budget asks under the breaker's phase_blocked gate; a yes resumes only the review, never a REM-FIX",
+    ),
+    A(
+        "plan: review budget split signal",
+        ROUTER_REFS / "plan-workflow.md",
+        lambda text: pinned_line(text, PLAN_REVIEW_BUDGET_SPLIT),
+        "more than 2 reviewed phases is the signal to split the work into more PRs",
+    ),
+    A(
+        "CHANGELOG: Agentic Savings entry matches the rules",
+        ROOT / "CHANGELOG.md",
+        lambda text: pinned_line(text, CHANGELOG_SAVINGS_HEADING)
+        and pinned_line(text, CHANGELOG_REVISE_ROUND)
+        and "\n## [12.10.0]" in text
+        and text.index(CHANGELOG_SAVINGS_HEADING) < text.index("\n## [12.10.0]"),
+        "the [Unreleased] entry describes the working rules and the one REVISE round",
     ),
 ]
 
