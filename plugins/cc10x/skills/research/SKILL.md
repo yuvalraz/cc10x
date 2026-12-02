@@ -102,7 +102,7 @@ Quality weighting:
 
 ## Memory Output
 
-Do not edit `.cc10x/*.md` directly from this skill or from the host agent. `allowed-tools: Read` in this skill's frontmatter pre-approves Read; it does not restrict other tools, so this rule is an instruction to the host agent, not a tool restriction.
+Do not edit `.cc10x/*.md` memory files directly from this skill or from the host agent (the `.cc10x/state-<agent>.md` checkpoint note is a handoff file, not memory). `allowed-tools: Read` in this skill's frontmatter pre-approves Read; it does not restrict other tools, so this rule is an instruction to the host agent, not a tool restriction.
 
 Instead, surface the most durable takeaway through the host agent's `MEMORY_NOTES`, for example:
 - one research-backed gotcha worth preserving

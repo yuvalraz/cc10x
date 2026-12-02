@@ -1735,7 +1735,7 @@ def runnable_steps_from_events(events: list[dict[str, Any]], phase_id: Any, grap
 
 
 def phase_cap_action(case: dict[str, Any]) -> tuple[str, bool]:
-    """remediation-and-research.md `### Circuit breaker`: count the cursor phase's rounds (every round when the workflow has no phases) in history and in remediation_created events, build-finish rounds counted on their own; the larger wins; ask the user at 2 or more."""
+    """remediation-and-research.md `### Circuit breaker`: count the cursor phase's rounds (every round when the workflow has no phases) in history and in remediation_created events, build-finish rounds counted on their own; the larger wins; ask the user at 1 or more, or 2 or more in QA."""
     finish = case.get("remfix_phase") == "build-finish"
     cursor = normalized_phase_id(case["phase_cursor"])
 
@@ -1749,7 +1749,7 @@ def phase_cap_action(case: dict[str, Any]) -> tuple[str, bool]:
     )
     history = case.get("history")
     from_history = sum(counted(entry.get("phase"), entry.get("phase_id")) for entry in history or [])
-    action = "ask_user" if max(from_events, from_history) >= 2 else "create_remfix"
+    action = "ask_user" if max(from_events, from_history) >= (2 if case.get("qa") else 1) else "create_remfix"
     return action, history is not None and from_history != from_events
 
 

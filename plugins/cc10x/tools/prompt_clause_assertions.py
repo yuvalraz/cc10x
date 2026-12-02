@@ -284,10 +284,64 @@ BUILD_FINAL_REVIEW_DEFER = (
 BUILD_FINISH_STEP_1A = (
     "1a. **Surface deferred MEDIUM and LOW findings before the menu.** Read `deferred_findings` from the workflow artifact."
     " If non-empty, present the accumulated list (source, phase, severity, finding) for explicit triage BEFORE offering the"
-    " finishing menu, so nothing rolls off silently. Let the user fix now, file as follow-up, or knowingly accept; record"
+    " finishing menu, so nothing rolls off silently. Let the user fix now, file them as one follow-up ticket (recommended"
+    " for leftovers; findings from the `ors-brandlight` review bot are fixed in the same PR, never filed there), or"
+    " knowingly accept; record"
     " the disposition in the artifact. An empty array is fine — just note \"no deferred findings\" and continue. This is"
     " surfacing-and-triage only; the router takes no automatic action on these findings."
 )
+# Agentic Savings working rules, phase 1: dispatch rules (scaffold line, task brief, checkpoint return, leftovers).
+SCAFFOLD_WORKING_RULES = (
+    "Do only this task, then return. Start from the brief at `.cc10x/brief-{task}.md`, and still grep and read what you"
+    " need. Read in ranges and never re-read a file already in context; keep big passing output in a file with a short"
+    " summary, and read failing output in full; name the file and commit of every excerpt. Near ~80k context, finish the"
+    " current step, write `.cc10x/state-{agent}.md` (done, next, open evidence, every finding so far with its severity and"
+    " file:line) and return naming it as `STATE_NOTE`, with"
+    " any status your contract allows; a read-only agent returns the note under `### State Note` instead."
+)
+ROUTER_PGR_OMITS_WORKING_RULES = (
+    "The router also omits the working-rules line (the `## Requirements` line after the drop-work line) for"
+    " `plan-gap-reviewer`, which keeps its explicit-path-only inputs: its brief's facts go in the prompt, never the brief"
+    " path, and it gets no checkpoint return."
+)
+ROUTER_TASK_BRIEF = (
+    "- **Task brief:** before each dispatch the router writes `.cc10x/brief-{task}.md` once (`{task}` is the task id, or"
+    " the task phase and phase id when Task tools are absent, e.g. `.cc10x/brief-build-review-phase-2.md`) with six"
+    " fields: goal, files + line ranges, symbols, contracts, decisions, acceptance. The prompt passes its path and pastes"
+    " none of it; the router never dispatches without one. A BUILD phase brief names the `phase_brief.py` output path and"
+    " adds only the fields that brief lacks. A re-dispatch of the same task reuses its brief and adds the state-note path;"
+    " the brief is never rewritten. For `code-reviewer`, `failure-hunter` and `plan-gap-reviewer` the brief obeys the"
+    " anti-anchoring exception and the guard below: neutral facts only (decisions as neutral facts, no memory"
+    " narrative), and the router greps the brief file against the same SELF-CHECK BLOCKLIST as the prompt before"
+    " dispatch. `plan-gap-reviewer` loads no `.cc10x/*.md` and keeps its explicit-path-only inputs: its prompt carries the"
+    " brief's facts itself, never the brief path, and it is not given the checkpoint return."
+)
+ROUTER_CHECKPOINT_RETURN = (
+    "   A checkpoint return is not a failure: when the contract names `STATE_NOTE` (or a read-only agent returns"
+    " `### State Note`, which the router saves to `.cc10x/state-{agent}.md`) and the step is unfinished, skip the fallback"
+    " path, never advance on it, and dispatch a fresh agent of the same role with the same brief path and the state-note"
+    " path. The router checks for a state note before any `STATUS`, `BLOCKED` or `FAIL` handling, so a checkpoint"
+    " return's `STATUS` is not a verdict. That is changed input under Change-something-before-re-dispatch"
+    " (`references/remediation-and-research.md`), not a REM-FIX: it appends no `remediation_history` entry. A second"
+    " checkpoint for the same task whose note adds no done item is handled as `BLOCKED`. The successor's final contract"
+    " carries every finding from that task's earlier notes, and step 6 persists the union of the saved notes' findings"
+    " and the final contract's, never overwriting one with the other. The path assumes one agent per"
+    " role per worktree at a time (parallel lanes run in separate worktrees); two same-role agents dispatched in one"
+    " worktree get `.cc10x/state-{agent}-{task}.md`. `plan-gap-reviewer` is not given the checkpoint return: its return is"
+    " processed as before."
+)
+ROUTER_OR_EXCEPTION = (
+    "- Include `cc10x:code-review` only when a human/external reviewer's feedback (pasted PR comments, review notes, \"can"
+    " you change X\") must be acted on — it governs verify-before-agreeing in the MAIN session, not the internal"
+    " reviewer→router→fix loop. Findings from the `ors-brandlight` review bot are fixed in the same PR, never deferred to"
+    " a ticket."
+)
+POLICY_BRIEF_PATH = (
+    "  - task brief path (`.cc10x/brief-{task}.md`, written per `### Prompt assembly rule` in `SKILL.md`; never passed to"
+    " `plan-gap-reviewer`)"
+)
+AGENT_COMMON_STATE_NOTE = "a write agent writes the `.cc10x/state-<agent>.md` checkpoint note its dispatch asks for"
+STATE_NOTE_NOT_MEMORY = "the `.cc10x/state-<agent>.md` checkpoint note is a handoff file, not memory"
 # Tighter loops 2 P4: the per-phase circuit breaker. BREAKER_ASK is the only line that states the limit.
 BREAKER_COUNT = (
     "- Count the current phase's remediation rounds two ways: the `remediation_history` entries whose `phase_id` is the"
@@ -301,7 +355,8 @@ BREAKER_FINISH = (
     " under the same limit."
 )
 BREAKER_ASK = (
-    "- When the count is 2 or more, ask the user before creating the next REM-FIX: `Run one more REM-FIX cycle` (asked"
+    "- When the count is 1 or more (2 or more in QA, whose own cap is in `references/qa-workflow.md`), ask the user"
+    " before creating the next REM-FIX: `Run one more REM-FIX cycle` (asked"
     " again before each further cycle) or `Stop here (Recommended)`. Outside QA each ask sets `pending_gate` to"
     " `phase_blocked` and appends `breaker_ask` to `status_history`, and `Run one more REM-FIX cycle` clears the gate."
     " `Stop here (Recommended)` persists state, stops with nothing reverted, appends `breaker_stop` to `status_history`"
@@ -315,6 +370,31 @@ BREAKER_ASK = (
     " `memory_notes`, run Memory Update inline, list each open `deferred_findings` entry in the stop message, then append"
     " `workflow_failed` as the last `status_history` entry and to the events log; any other reply keeps the gate: answer"
     " it, then ask again."
+)
+BREAKER_REVIEW_BUDGET = (
+    "- Review budget: one workflow ships one PR and gets at most 5 review-agent runs. Outside QA, before dispatching"
+    " `code-reviewer`, `failure-hunter` or `plan-gap-reviewer`, count this workflow's events-log `result_persisted` events"
+    " whose `agent` is one of the three; when the dispatch would take the count past 5 (a parallel `code-reviewer` +"
+    " `failure-hunter` pair is two runs, admitted together), ask the same way first, with `Run one more review` in place of"
+    " `Run one more REM-FIX cycle`, under the same `phase_blocked` gate with the same `breaker_ask` and `breaker_stop`"
+    " entries. A budget block is the one whose waiting step is a review dispatch, not a REM-FIX. On a budget block, `Run"
+    " one more review` or a reply asking to continue resumes only the pending review dispatch and creates no REM-FIX; one"
+    " yes admits that one dispatch step, and a later dispatch past 5 asks again. `Stop here (Recommended)` on a budget"
+    " block persists state, appends `breaker_stop`, keeps `pending_gate` at `phase_blocked` and leaves `phase_status`"
+    " unchanged (a budget stop never marks a phase blocked); its stop message offers \"continue\" for one more review or"
+    " \"end\"; an end reply and any other reply take the breaker's end and keep-the-gate paths above. On either Stop,"
+    " findings from the `ors-brandlight` review bot are fixed in the same PR, never filed to the follow-up ticket."
+)
+PLAN_REVIEW_BUDGET_SPLIT = (
+    "7b. Review budget: the router tells the planner, under `## Requirements`, to cut the work so one PR needs at most 5"
+    " review-agent runs (the review budget in `### Circuit breaker`, `references/remediation-and-research.md`); more than"
+    " 2 phases with `code-reviewer` + `failure-hunter` is the signal to split it into more PRs, and even 2 such phases"
+    " reach 6 runs after one REM-FIX re-review, so the budget ask can fire there too."
+)
+CHANGELOG_SAVINGS_HEADING = "### Agentic Savings working rules"
+CHANGELOG_REVISE_ROUND = (
+    "- **One REVISE round.** The circuit breaker now asks the user once a phase has 1 REM-FIX round (QA keeps its 2), so a"
+    " review gets one fix round before a human checkpoint. Replay `phase_cap_cases` pin the limit."
 )
 POLICY_WORKFLOW_FAILED = (
     "- `workflow_completed` is not appended by any router step. `workflow_failed` is appended to `status_history` when the"
@@ -334,14 +414,14 @@ ROUTER_TERMINAL_TEST = (
     " before its `workflow_failed` entry, which stays the last `status_history` entry."
 )
 CHANGELOG_BREAKER = (
-    "- **Per-phase circuit breaker.** The workflow-wide remediation count is gone. Each phase gets 2 REM-FIX cycles, and"
-    " the final whole-branch review's `phase:build-finish` rounds get their own 2; the router counts the cursor phase's"
+    "- **Per-phase circuit breaker.** The workflow-wide remediation count is gone. Each phase gets 1 REM-FIX cycle (QA 2),"
+    " and the final whole-branch review's `phase:build-finish` rounds get their own 1; the router counts the cursor phase's"
     " rounds in both `remediation_history` (entries now carry `phase_id`) and the `remediation_created` events and takes"
     " the larger. At the cap it asks before each further cycle, `Run one more REM-FIX cycle` or `Stop here"
     " (Recommended)`, under the `phase_blocked` gate outside QA; Stop persists state, reverts nothing and never blocks a"
     " passed phase, and outside QA a later continue reply runs one more cycle for the same block while an explicit end"
     " runs Memory Update, lists the open `deferred_findings` and records `workflow_failed` in `status_history` and the"
-    " events log. DEBUG, QA and a BUILD with no plan count as one phase, so they ask after 2 rounds. Replay `phase_cap_cases` in `multi-phase-resume-events.json` pin the count."
+    " events log. DEBUG, QA and a BUILD with no plan count as one phase, so DEBUG and a no-plan BUILD ask after 1 round and QA after 2. Replay `phase_cap_cases` in `multi-phase-resume-events.json` pin the count."
 )
 BREAKER_HISTORY = (
     "**Remediation history (MANDATORY — do not skip):** each remediation round appends exactly one entry to the workflow"
@@ -5813,6 +5893,102 @@ ASSERTIONS = [
         )
         for name in ("agent-common", "building", "debugging", "domain-modeling", "planning", "qa-strategy", "research", "verification")
     ],
+    # Agentic Savings working rules, phase 1: dispatch rules.
+    A(
+        "router: scaffold carries the working rules line",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: pinned_line(text, SCAFFOLD_WORKING_RULES)
+        and (
+            "Never run a command that drops work (for example hard reset, clean, checkout or restore over files, stash"
+            " drop, branch deletion); if one seems needed, stop and report it so the router can ask the user.\n"
+            + SCAFFOLD_WORKING_RULES
+            + "\n"
+        )
+        in text,
+        "every dispatch carries the task-only, brief-first, ranged-read and checkpoint rules, right after the drop-work line",
+    ),
+    A(
+        "router: plan-gap-reviewer dispatch omits the working-rules line",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: any(
+            line.startswith("Anti-anchoring exception: ") and line.endswith(" " + ROUTER_PGR_OMITS_WORKING_RULES)
+            for line in text.split("\n")
+        ),
+        "the router drops the working-rules line for plan-gap-reviewer, which keeps its explicit-path-only inputs",
+    ),
+    A(
+        "router: task brief written once per dispatch",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: pinned_line(text, ROUTER_TASK_BRIEF)
+        and (ROUTER_TASK_BRIEF + "\n- **Anti-pre-judging guard (adversarial dispatches only):**") in text,
+        "the router writes one brief per task and passes its path; adversarial briefs carry neutral facts and are blocklist-checked",
+    ),
+    A(
+        "router: checkpoint return re-dispatches, never a REM-FIX",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: pinned_line(text, ROUTER_CHECKPOINT_RETURN)
+        and (
+            '   If any answer is "no" or "unknown", treat as incomplete and apply the fallback validation path below.\n'
+            + ROUTER_CHECKPOINT_RETURN
+            + "\n"
+        )
+        in text,
+        "a STATE_NOTE return is a checkpoint read before any status handling: fresh same-role dispatch, no REM-FIX",
+    ),
+    A(
+        "router: ors-brandlight findings fixed in the same PR",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: pinned_line(text, ROUTER_OR_EXCEPTION),
+        "review-bot findings are fixed in the PR, never deferred to a ticket",
+    ),
+    A(
+        "policy: dispatch passes the task brief path",
+        POLICY_REF,
+        lambda text: pinned_line(text, POLICY_BRIEF_PATH) and ("  - diff-package path\n" + POLICY_BRIEF_PATH + "\n") in text,
+        "the PATHS list names the task brief, and that plan-gap-reviewer never gets it",
+    ),
+    A(
+        "agent-common: write agents may write their state note",
+        SKILLS / "agent-common" / "SKILL.md",
+        contains(AGENT_COMMON_STATE_NOTE),
+        "the checkpoint note is a dispatch-named .cc10x/ write, so the memory-ownership line allows it",
+    ),
+    A(
+        "memory and research: the state note is a handoff file, not memory",
+        SKILLS / "memory-and-handoff" / "SKILL.md",
+        lambda text: STATE_NOTE_NOT_MEMORY in text
+        and "sole carve-out: bug-investigator's `[DEBUG-N]` lines" in text
+        and STATE_NOTE_NOT_MEMORY in read(SKILLS / "research" / "SKILL.md"),
+        "the .cc10x/*.md memory ban does not cover the checkpoint note; the bug-investigator carve-out stays the sole one",
+    ),
+    A(
+        "build: leftovers go to one ticket",
+        ROUTER_REFS / "build-workflow.md",
+        lambda text: "file as follow-up" not in text and text.count("one follow-up ticket") == 2,
+        "deferred leftovers are filed as one follow-up ticket, not one per finding",
+    ),
+    A(
+        "remediation: review budget reuses the breaker ask",
+        ROUTER_REFS / "remediation-and-research.md",
+        lambda text: pinned_line(text, BREAKER_REVIEW_BUDGET)
+        and "This is the only point where these limits are evaluated" in text,
+        "the 5-run review budget asks under the breaker's phase_blocked gate; a yes resumes only the review, never a REM-FIX",
+    ),
+    A(
+        "plan: review budget split signal",
+        ROUTER_REFS / "plan-workflow.md",
+        lambda text: pinned_line(text, PLAN_REVIEW_BUDGET_SPLIT),
+        "more than 2 reviewed phases is the signal to split the work into more PRs",
+    ),
+    A(
+        "CHANGELOG: Agentic Savings entry matches the rules",
+        ROOT / "CHANGELOG.md",
+        lambda text: pinned_line(text, CHANGELOG_SAVINGS_HEADING)
+        and pinned_line(text, CHANGELOG_REVISE_ROUND)
+        and "\n## [12.10.0]" in text
+        and text.index(CHANGELOG_SAVINGS_HEADING) < text.index("\n## [12.10.0]"),
+        "the [Unreleased] entry describes the working rules and the one REVISE round",
+    ),
 ]
 
 

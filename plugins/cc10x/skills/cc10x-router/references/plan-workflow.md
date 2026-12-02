@@ -25,6 +25,7 @@
    - `standard` by default (covers most work; keeps verification proportional to risk)
    - `critical_path` for security, money, state-machine, concurrency, or irreversible-migration work (failure in these domains is irreversible or high-blast-radius; justifies extended scenario coverage)
 7a. Doubt-Driven Development trigger: when `plan_mode=decision_rfc` OR `verification_rigor=critical_path` is chosen, offer the user a Doubt Pass (`cc10x:exploration`, the DESIGN mode's inline Doubt Pass sub-procedure) as an optional in-flight adversarial pass on the key decision BEFORE the plan is finalized — this is cheaper than discovering the flaw during BUILD or REVIEW. Skip the offer for `standard`/`direct` work; the fresh-review DAG (step 8) already covers that risk tier.
+7b. Review budget: the router tells the planner, under `## Requirements`, to cut the work so one PR needs at most 5 review-agent runs (the review budget in `### Circuit breaker`, `references/remediation-and-research.md`); more than 2 phases with `code-reviewer` + `failure-hunter` is the signal to split it into more PRs, and even 2 such phases reach 6 runs after one REM-FIX re-review, so the budget ask can fire there too.
 8. PLAN fresh-review loop:
    - Every PLAN workflow pre-creates a bounded review DAG: `plan-create -> plan-review-gap-1 -> re-plan -> plan-review-gap-2 -> memory-finalize`.
    - Every saved plan artifact enters that DAG, including `direct`, `execution_plan`, and `decision_rfc`.

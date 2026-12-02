@@ -820,13 +820,13 @@
   ],
   "phase_cap_cases": [
     {
-      "name": "(a) one round on the cursor phase creates the REM-FIX",
+      "name": "(a) one round on the cursor phase asks the user outside QA",
       "phased": true,
       "phase_cursor": "phase-2",
       "events": [
         {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-2"}}
       ],
-      "expected_action": "create_remfix"
+      "expected_action": "ask_user"
     },
     {
       "name": "(b) two rounds on the cursor phase ask the user",
@@ -845,7 +845,6 @@
       "phased": true,
       "phase_cursor": "phase-2",
       "events": [
-        {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-2"}},
         {"event": "remediation_created", "phase": "build-finish", "details": {"phase_id": "phase-2"}}
       ],
       "expected_action": "create_remfix"
@@ -861,13 +860,12 @@
       "expected_action": "create_remfix"
     },
     {
-      "name": "(e) one round on each of three phases stays under the cap",
+      "name": "(e) rounds on earlier phases leave the cursor phase under the cap",
       "phased": true,
       "phase_cursor": "phase-3",
       "events": [
         {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-1"}},
-        {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-2"}},
-        {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-3"}}
+        {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "phase-2"}}
       ],
       "expected_action": "create_remfix"
     },
@@ -923,7 +921,7 @@
       "history": [
         {"phase": "build-review"}
       ],
-      "expected_action": "create_remfix"
+      "expected_action": "ask_user"
     },
     {
       "name": "(j) a no-plan BUILD excludes build-finish rounds from the phase count",
@@ -931,7 +929,6 @@
       "phase_cursor": null,
       "remfix_phase": "build-review",
       "events": [
-        {"event": "remediation_created", "phase": "build-review", "details": {"phase_id": "N/A"}},
         {"event": "remediation_created", "phase": "build-finish", "details": {"phase_id": "N/A"}},
         {"event": "remediation_created", "phase": "build-finish", "details": {"phase_id": "N/A"}}
       ],
@@ -948,6 +945,16 @@
       "phase_status": "completed",
       "expected_action": "ask_user",
       "expected_stop": "completed"
+    },
+    {
+      "name": "(l) QA keeps its cap of 2: one round still creates the REM-FIX",
+      "phased": false,
+      "phase_cursor": "qa-build",
+      "events": [
+        {"event": "remediation_created", "phase": "qa-build", "details": {"phase_id": "qa-build"}}
+      ],
+      "qa": true,
+      "expected_action": "create_remfix"
     }
   ]
 }

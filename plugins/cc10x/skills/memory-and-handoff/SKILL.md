@@ -40,7 +40,7 @@ Memory is an index, not a transcript. Distill decisions, learnings, references, 
 ### Ownership
 
 - Router loads and auto-heals memory files before routing or resume
-- WRITE agents read memory but do NOT edit `.cc10x/*.md` (sole carve-out: bug-investigator's `[DEBUG-N]` lines)
+- WRITE agents read memory but do NOT edit `.cc10x/*.md` memory files (sole carve-out: bug-investigator's `[DEBUG-N]` lines; the `.cc10x/state-<agent>.md` checkpoint note is a handoff file, not memory)
 - WRITE agents emit structured `MEMORY_NOTES` in their Router Contract
 - READ-ONLY agents emit `### Memory Notes (For Workflow-Final Persistence)`
 - Router-owned memory-finalize task is the only final writer of memory markdown files
