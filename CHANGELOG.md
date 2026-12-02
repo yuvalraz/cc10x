@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Reviewers on Sonnet
+
+- **`code-reviewer`, `failure-hunter` and `plan-gap-reviewer` run on Sonnet** (`model: sonnet`) instead of inheriting the session model. Builders, the planner and the integration verifier still inherit. Reviewers are short read-only passes, so this cuts their token cost with the same gates.
+
 ### Live build board
 
 - **Optional and off by default.** A live page lists your cc10x workflows and keeps them current. With no board configured, the hooks, the router and every output behave as before. The README's "Live build board (optional)" section has the setup steps.
