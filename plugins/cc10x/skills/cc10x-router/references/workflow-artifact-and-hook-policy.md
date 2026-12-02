@@ -281,6 +281,7 @@ Rules:
   - `design_file`
   - `research_files`
   - diff-package path
+  - task brief path (`.cc10x/brief-{task}.md`, written per `### Prompt assembly rule` in `SKILL.md`; never passed to `plan-gap-reviewer`)
 - Sub-agents write their full evidence and report to a `.cc10x/` artifact (under the workflow `state_root`), not into the returned message.
 - Sub-agents RETURN only a thin CONTRACT envelope:
   - `status`

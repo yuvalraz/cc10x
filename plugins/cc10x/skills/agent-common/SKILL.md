@@ -25,7 +25,7 @@ Run the `mkdir -p .cc10x/` step unless your agent doc is read-only; the router c
 
 **Narrower agent protocols win:** if your agent doc deliberately narrows this protocol (anti-anchoring reviewers such as `code-reviewer` skip `activeContext.md`; `plan-gap-reviewer` reads no memory at all; `qa-researcher` creates no files and runs no `mkdir`), follow the agent doc — the narrowing is intentional, not an omission.
 
-**Memory ownership:** Do NOT edit the memory files (`.cc10x/activeContext.md`, `.cc10x/patterns.md`, `.cc10x/progress.md`) directly. Output your Memory Notes (see Memory Notes Format). The router persists memory at workflow-final via task-enforced workflow. Every other `.cc10x/` path you write only where your agent doc names it (the QA agents write under `.cc10x/qa/`); `.cc10x/workflows/*` is router-owned. **Sole carve-out:** `bug-investigator` MAY append `[DEBUG-N]` investigation lines to `.cc10x/activeContext.md` under `## Debug History` ONLY — no other agent, file, or section.
+**Memory ownership:** Do NOT edit the memory files (`.cc10x/activeContext.md`, `.cc10x/patterns.md`, `.cc10x/progress.md`) directly. Output your Memory Notes (see Memory Notes Format). The router persists memory at workflow-final via task-enforced workflow. Every other `.cc10x/` path you write only where your agent doc names it (the QA agents write under `.cc10x/qa/`, and a write agent writes the `.cc10x/state-<agent>.md` checkpoint note its dispatch asks for); `.cc10x/workflows/*` is router-owned. **Sole carve-out:** `bug-investigator` MAY append `[DEBUG-N]` investigation lines to `.cc10x/activeContext.md` under `## Debug History` ONLY — no other agent, file, or section.
 
 **Key anchors:**
 
