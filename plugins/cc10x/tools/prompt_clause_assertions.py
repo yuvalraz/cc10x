@@ -295,7 +295,8 @@ SCAFFOLD_WORKING_RULES = (
     "Do only this task, then return. Start from the brief at `.cc10x/brief-{task}.md`, and still grep and read what you"
     " need. Read in ranges and never re-read a file already in context; keep big passing output in a file with a short"
     " summary, and read failing output in full; name the file and commit of every excerpt. Near ~80k context, finish the"
-    " current step, write `.cc10x/state-{agent}.md` (done, next, open evidence) and return naming it as `STATE_NOTE`, with"
+    " current step, write `.cc10x/state-{agent}.md` (done, next, open evidence, every finding so far with its severity and"
+    " file:line) and return naming it as `STATE_NOTE`, with"
     " any status your contract allows; a read-only agent returns the note under `### State Note` instead."
 )
 ROUTER_PGR_OMITS_WORKING_RULES = (
@@ -322,7 +323,9 @@ ROUTER_CHECKPOINT_RETURN = (
     " path. The router checks for a state note before any `STATUS`, `BLOCKED` or `FAIL` handling, so a checkpoint"
     " return's `STATUS` is not a verdict. That is changed input under Change-something-before-re-dispatch"
     " (`references/remediation-and-research.md`), not a REM-FIX: it appends no `remediation_history` entry. A second"
-    " checkpoint for the same task whose note adds no done item is handled as `BLOCKED`. The path assumes one agent per"
+    " checkpoint for the same task whose note adds no done item is handled as `BLOCKED`. The successor's final contract"
+    " carries every finding from that task's earlier notes, and step 6 persists the union of the saved notes' findings"
+    " and the final contract's, never overwriting one with the other. The path assumes one agent per"
     " role per worktree at a time (parallel lanes run in separate worktrees); two same-role agents dispatched in one"
     " worktree get `.cc10x/state-{agent}-{task}.md`. `plan-gap-reviewer` is not given the checkpoint return: its return is"
     " processed as before."
