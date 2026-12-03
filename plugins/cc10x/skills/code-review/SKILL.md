@@ -17,6 +17,7 @@ Read only what's needed:
 - `references/review-order-and-checkpoints.md` — review order, checkpoint discipline; load when starting a review that spans multiple files or needs a checkpointed pass
 - `references/code-review-heuristics.md` — heuristics, pattern recognition, false-positive prevention; load when the diff is non-trivial or before reporting zero findings (Zero-Finding Halt re-scan)
 - `references/security-review-checklist.md` — security review checklist; load whenever the diff touches auth, input handling, network, secrets, or data access
+- `${CLAUDE_PLUGIN_ROOT}/skills/frontend/references/prototype-fidelity.md` — load when the diff builds UI against a UI prototype (a plain Read of that file under the cc10x plugin root, not activating `cc10x:frontend`); ad-hoc styling that bypasses a design-system prop or token is MEDIUM (its `## Per role`)
 
 ---
 

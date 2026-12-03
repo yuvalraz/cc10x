@@ -1,6 +1,24 @@
 # Changelog
 
-## [Unreleased]
+## [12.11.0] - 2026-12-03
+
+### Prototype fidelity
+
+- **One method, one file.** `skills/frontend/references/prototype-fidelity.md` holds the prototype-to-build UI fidelity method: fair comparison, static style measured outside in, the interaction-state matrix (hover, click, tooltips, keyboard, linked controls, state lifecycle, inventory), fixing by matching design-system props, a gap table per surface, a verify gate and one line per role.
+- **Six pointers, all conditional.** `frontend` (Reference Files, Mock-Fidelity Inventory, CRITIQUE), `planning`, `building`, `qa-strategy`, `verification` and `code-review` each gain a short line that fires only when a UI prototype (HTML mock, Figma frame, screenshot spec) is in scope. Outside `frontend` the pointer names the file under the cc10x plugin root and says reading it is a plain Read, not activating `cc10x:frontend`.
+- **Three pins.** `prompt_clause_assertions.py` checks that the reference holds the method, that every pointer line names it with the UI-prototype trigger, and that the method's distinctive tokens appear in no other skill or agent file.
+
+#### Prompt change record
+
+- **Classification:** `wording_only_trust_sensitive`. `skills/verification/SKILL.md` (Tier 1) gains a pointer whose `## Verify gate` decides PASS for UI work with a UI prototype in scope. No route, hook, agent, contract field or task-graph change.
+- **What changed:** one new reference file and pointer lines in six skills; three assertions; the 12.11.0 version surfaces. This heading was `[Unreleased]` and now names the release that ships everything under it.
+- **Why it is safe:** additive only. The six `SKILL.md` files gain lines and lose none. Every pointer starts from the UI-prototype condition, and the reference says it does not apply without one, so with no UI prototype in scope behavior is unchanged. The verify gate rides on the existing Exit Criteria and Evidence Array; the build rule maps to the existing Decision Checkpoint "Choosing between 2+ valid patterns", with one new exemption stated in the reference (a plan that already decided the design-system gap); review uses existing `MEDIUM` and `SPEC_COMPLIANCE`. When no plan lists state-matrix rows, the verifier derives them from the UI prototype's surfaces.
+- **External reference or prior pattern:** the BN v2 prototype-to-build review (2026-12-03), where a build passed tests and a skim but missed a page-frame bug, an ad-hoc fix and every hover, tooltip and focus state; a later pass found 71 gaps.
+- **Prompt surfaces changed:** `skills/frontend/references/prototype-fidelity.md` (new); `skills/{frontend,planning,building,qa-strategy,verification,code-review}/SKILL.md`; `tools/prompt_clause_assertions.py`.
+- **Copied wording, structure, or principle:** principle and structure from the BN v2 method; wording rewritten.
+- **Semantic drift review (checklist section 2) of the verification pointer and the reference:** authority, obligation and approval drift: none (user, `CLAUDE.md`, repo standards and the approved plan outrank the reference; no existing `fail` changed; one scoped narrowing: with a UI prototype in scope, the frontend Drift Classifier's "Missing token" row becomes a question, not a license, and the token is not added on the builder's own; outside that scope the row is unchanged). Scope and runtime drift: intentional and conditional; for a UI change with a UI prototype, "matches the prototype" now needs state-matrix evidence, and a row that cannot be automated is reported `Manual`, never assumed PASS. Duplication drift: none; the single-source pin enforces it. The term "UI prototype" is defined once and is not an exploration spike.
+- **Invariants intentionally untouched:** PINV-006 and INV-017 (skills stay advisory), ADR 0003 (no new blocking severity), the seam gate, every pinned line, the router and its `prototype` exploration keyword, all agent files.
+- **Claim boundary:** the pointers guide agents that read them; nothing detects that a UI prototype is in scope or forces the reference to load. An ad-hoc-styling finding is `MEDIUM`: surfaced and deferred, not blocking. A request worded only as "prototype" may still route to an exploration spike.
 
 ### Agentic Savings working rules
 

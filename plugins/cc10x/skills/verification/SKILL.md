@@ -15,6 +15,7 @@ user-invocable: false
 ## Reference Files
 
 - `references/live-production-testing.md` — live/production verification strategy
+- `${CLAUDE_PLUGIN_ROOT}/skills/frontend/references/prototype-fidelity.md` — load when the change is UI with a UI prototype (a plain Read of that file under the cc10x plugin root, not activating `cc10x:frontend`); its `## Verify gate` decides PASS for that change
 
 ## The Gate Function
 
