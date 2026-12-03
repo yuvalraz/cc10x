@@ -64,7 +64,7 @@ Write one gap table per surface, plus a list of what matches so coverage is visi
 
 - A UI change with a UI prototype is not PASS for "matches the prototype" until the state-matrix rows for its surfaces pass with evidence: computed values, and before/after screenshots of hover, tooltip and focus states, not only the resting view.
 - The rows come from the phase Exit Criteria. When no plan lists them (no plan, trivial scope, an older plan), the verifier derives the rows from the UI prototype's surfaces itself, using section 3.
-- Each row is one EVIDENCE scenario in the existing Evidence Array. A row the environment cannot automate is labelled `Manual` with its checklist and reported as such, never assumed PASS.
+- Each row is one EVIDENCE scenario in the existing Evidence Array. A row the environment cannot automate is labelled `Manual` with its checklist and reported as such, never assumed PASS. A `Manual` row is reported with Result `BLOCKED`, counted in `SCENARIOS_BLOCKED`, until a human confirms it, so the phase cannot read as a full PASS.
 - This gate adds no new blocking severity, contract field or route; it rides on the existing Exit Criteria and Evidence Array.
 
 ## Per role

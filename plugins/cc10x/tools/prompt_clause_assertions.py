@@ -4830,7 +4830,7 @@ ASSERTIONS = [
         "scope cut: a trivial build skips finishing, so its Folded Review MEDIUM and LOW were deferred and never surfaced",
     ),
     A(
-        "no shipped surface names the unreleased version, the dropped MEDIUM fix wave or the old ADR path",
+        "no shipped surface but CHANGELOG.md names 12.11; none names the dropped MEDIUM fix wave or the old ADR path",
         ROOT / "CHANGELOG.md",
         # 12.11.0 is now released, so CHANGELOG.md may name it; the other two terms stay banned there.
         lambda text: re.search(r"deferred\swave|0003-blocking-severity-an[d]", text) is None
@@ -4843,7 +4843,7 @@ ASSERTIONS = [
                 ROUTER_REFS / "remediation-and-research.md",
             )
         ),
-        "scope cut: P3, P5, P6 and P8 (the version bump) move to a later round, so the branch describes only P1 and P2",
+        "12.11 is named only in CHANGELOG.md; the dropped MEDIUM fix wave and the old ADR path stay out of every shipped surface",
     ),
     A(
         "policy: deferred_findings severities are medium, low and minor; the reviewer override names high issues",
@@ -6020,6 +6020,11 @@ ASSERTIONS = [
             "## Per role",
             "getComputedStyle",
             "UI prototype",
+            "No UI prototype in scope: this file does not apply",
+            "before/after screenshots of hover, tooltip and focus states",
+            "derives the rows",
+            "never assumed PASS",
+            "A `Manual` row is reported with Result `BLOCKED`, counted in `SCENARIOS_BLOCKED`, until a human confirms it",
         ),
         "the prototype-to-build fidelity method lives in one frontend reference file",
     ),
