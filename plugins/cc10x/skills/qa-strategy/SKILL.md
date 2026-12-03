@@ -40,6 +40,8 @@ Every feature gets scenarios in three classes. A plan with only the first is not
 | `error-handling` | When a dependency fails, does the system fail *correctly* — right status, right message, right rollback, right log? |
 | `edge-case` | What about empty, one, many, max, concurrent, duplicate, out-of-order, expired, and unauthorized? |
 
+With a UI prototype in scope, each state matrix row in `${CLAUDE_PLUGIN_ROOT}/skills/frontend/references/prototype-fidelity.md` (a plain Read of that file under the cc10x plugin root, not activating `cc10x:frontend`) is a scenario source, observed at the UI.
+
 ### Error-handling scenarios are where the bugs are
 
 For each boundary the flow crosses, ask: what happens when it is slow, down, returns garbage, returns a partial result, or succeeds after the caller gave up? Each answer that matters is a scenario.

@@ -22,6 +22,7 @@ Read only what's needed:
 - `references/performance-and-layout.md` — responsive, motion, overflow, URL state, light/dark mode
 - `references/design-md-authoring.md` — creating/updating DESIGN.md from screenshots, existing UI, preferences
 - `references/design-md-inspiration-index.md` — style references when user asks for direction
+- `references/prototype-fidelity.md` — load when a UI change has a UI prototype (HTML mock, Figma frame, screenshot spec): measure, state matrix, gap table, verify gate
 
 ## Shared Visual Direction Rules
 
@@ -84,6 +85,8 @@ A build can pass every test and still quietly omit the hero or signature motif. 
 
 Every ingredient gets exactly one path. "Cut" and "phase 2" are legitimate, but only when explicitly named — never reached by omission. Treat any silently-dropped major ingredient as a P0 fidelity defect.
 
+With a UI prototype in scope, this inventory is one row of the state matrix in `references/prototype-fidelity.md`; run the whole method there.
+
 ### Design-System Drift Classifier
 
 When a feature deviates from the design system, classify the root cause:
@@ -101,6 +104,8 @@ When a feature deviates from the design system, classify the root cause:
 ## Mode: CRITIQUE
 
 READ-only. Scores and flags; caller decides what to fix. A design self-graded by the head that built it is not reviewed — it is rationalized.
+
+With a UI prototype in scope, critique also outputs the gap table from `references/prototype-fidelity.md`.
 
 ### Two Isolated Assessments + Synthesis
 

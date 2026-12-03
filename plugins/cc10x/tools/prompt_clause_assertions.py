@@ -980,6 +980,25 @@ def no_removed_guard_hits(_text: str) -> bool:
     return not hits
 
 
+PROTOTYPE_FIDELITY_REL = "skills/frontend/references/prototype-fidelity.md"
+PROTOTYPE_FIDELITY_SOT = PLUGIN / PROTOTYPE_FIDELITY_REL
+PROTOTYPE_METHOD_TOKENS = ("getcomputedstyle", "scrollwidth", "clientwidth", "interaction-state matrix")
+
+
+def _pointer_lines_ok(text: str, path: str) -> bool:
+    lines = [line for line in text.splitlines() if path in line]
+    return bool(lines) and all("UI prototype" in line for line in lines)
+
+
+def _prototype_method_copies() -> list[str]:
+    files = [*SKILLS.rglob("*.md"), *AGENTS.glob("*.md")]
+    return [
+        str(f.relative_to(ROOT))
+        for f in files
+        if f != PROTOTYPE_FIDELITY_SOT and any(t in read(f).lower() for t in PROTOTYPE_METHOD_TOKENS)
+    ]
+
+
 ASSERTIONS = [
     A(
         "no shipped surface names a removed guard, the approval token, a removed hook-mode key, or the menu rule",
@@ -4813,10 +4832,11 @@ ASSERTIONS = [
     A(
         "no shipped surface names the unreleased version, the dropped MEDIUM fix wave or the old ADR path",
         ROOT / "CHANGELOG.md",
-        lambda text: all(
+        # 12.11.0 is now released, so CHANGELOG.md may name it; the other two terms stay banned there.
+        lambda text: re.search(r"deferred\swave|0003-blocking-severity-an[d]", text) is None
+        and all(
             re.search(r"12\.11|deferred\swave|0003-blocking-severity-an[d]", read(path)) is None
             for path in (
-                ROOT / "CHANGELOG.md",
                 ADR_0003,
                 SKILLS / "cc10x-router" / "SKILL.md",
                 ROUTER_REFS / "build-workflow.md",
@@ -5988,6 +6008,36 @@ ASSERTIONS = [
         and "\n## [12.10.0]" in text
         and text.index(CHANGELOG_SAVINGS_HEADING) < text.index("\n## [12.10.0]"),
         "the [Unreleased] entry describes the working rules and the one REVISE round",
+    ),
+    # --- 12.11.0: prototype fidelity (one source of truth, six pointers) ---
+    A(
+        "prototype-fidelity: SOT reference holds the method",
+        PROTOTYPE_FIDELITY_SOT,
+        contains_all(
+            "## When this applies",
+            "## 3. Interaction-state matrix",
+            "## Verify gate",
+            "## Per role",
+            "getComputedStyle",
+            "UI prototype",
+        ),
+        "the prototype-to-build fidelity method lives in one frontend reference file",
+    ),
+    A(
+        "prototype-fidelity: six pointers name the SOT under the UI-prototype trigger",
+        SKILLS / "frontend" / "SKILL.md",
+        lambda text: _pointer_lines_ok(text, "references/prototype-fidelity.md")
+        and all(
+            _pointer_lines_ok(read(SKILLS / skill / "SKILL.md"), PROTOTYPE_FIDELITY_REL)
+            for skill in ("planning", "building", "qa-strategy", "verification", "code-review")
+        ),
+        "each pointer line names the SOT and carries the UI-prototype trigger, so with no UI prototype nothing fires",
+    ),
+    A(
+        "prototype-fidelity: method text single-sourced",
+        PROTOTYPE_FIDELITY_SOT,
+        lambda _text: not _prototype_method_copies(),
+        "the method's distinctive tokens appear in no other skill or agent file",
     ),
 ]
 

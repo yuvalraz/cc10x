@@ -19,6 +19,7 @@ Read only what's needed:
 - `references/testing-patterns.md` — test structure, isolation, naming; load when writing the first test of a cycle or a test feels awkward to structure
 - `references/test-data-and-mocks.md` — mock discipline, test data factories; load when a test needs fixtures/factories or you are about to mock anything
 - `references/integration-and-live-proof.md` — integration test guidance, live verification; load when the slice crosses a service/DB/API boundary or the plan names live proof
+- `${CLAUDE_PLUGIN_ROOT}/skills/frontend/references/prototype-fidelity.md` — load when the phase builds UI against a UI prototype (a plain Read of that file under the cc10x plugin root, not activating `cc10x:frontend`): measure outside in, map values to design-system props, no ad-hoc CSS, FAIL when the design system cannot express a value
 
 ## Test Process Discipline
 

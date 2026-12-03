@@ -15,6 +15,7 @@ Distill plans into durable, buildable artifacts. A plan is a contract, not a bra
 ## Reference Files
 
 - `references/live-verification-strategy.md` — when and how to plan live/production verification; load when the request calls for production-like confidence (real integrations, deployment, live data) or any task's validation level is Live
+- `${CLAUDE_PLUGIN_ROOT}/skills/frontend/references/prototype-fidelity.md` — load when a UI task has a UI prototype (a plain Read of that file under the cc10x plugin root, not activating `cc10x:frontend`); the phase Exit Criteria then list the surfaces and their state matrix rows (its `## Per role`)
 
 ## Bite-Sized Task Granularity
 
