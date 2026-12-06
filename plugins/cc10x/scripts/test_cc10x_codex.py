@@ -90,6 +90,33 @@ class CodexTest(unittest.TestCase):
         self.assertIn("wf-second.json", result.stderr)
         self.assertIn("already written", result.stderr)
 
+    def test_native_lenient_patch_envelopes_and_headers_are_checked(self):
+        target = self.artifact(self.native)
+        target.write_text("{")
+        baseline = f"*** Begin Patch\n*** Update File: {target}\n@@\n-x\n+y\n*** End Patch"
+        variants = ["\n\n" + baseline + "\n\n", baseline.replace("*** Begin Patch", " *** Begin Patch  ").replace("*** End Patch", "  *** End Patch  "),
+                    baseline.replace(str(target), str(target) + "  "),
+                    baseline.replace("*** Update File:", "  *** Update File:")]
+        variants.extend(marker + "\n" + baseline + "\nEOF\n" for marker in ("<<EOF", "<<'EOF'", '<<"EOF"'))
+        for patch in variants:
+            with self.subTest(patch=patch):
+                result = self.native_hook("PostToolUse", tool_name="apply_patch", tool_input={"command": patch})
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("wf-native.json", result.stderr)
+
+    def test_trailing_space_add_move_delete_headers_and_literal_content(self):
+        target = self.artifact(self.native, "wf-target")
+        target.write_text("{")
+        for body in (f"*** Add File: {target}   \n+{{", f"*** Update File: {target.with_name('wf-old.json')}  \n*** Move to: {target}  \n@@\n-x\n+y"):
+            result = self.native_hook("PostToolUse", tool_name="apply_patch", tool_input={"command": "*** Begin Patch\n" + body + "\n*** End Patch"})
+            self.assertEqual(result.returncode, 2, result.stderr)
+        target.unlink()
+        result = self.native_hook("PostToolUse", tool_name="apply_patch", tool_input={"command": f"*** Begin Patch\n*** Delete File: {target}  \n*** End Patch"})
+        self.assertEqual(result.returncode, 2, result.stderr)
+        # A context line is file content, even when its text resembles a header.
+        result = self.native_hook("PostToolUse", tool_name="apply_patch", tool_input={"command": f"*** Begin Patch\n*** Update File: readme.txt\n@@\n *** Delete File: {target}\n-old\n+new\n*** End Patch"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_relative_patch_paths_are_resolved_from_hook_cwd(self):
         target = self.artifact(self.native)
         target.write_text("{")

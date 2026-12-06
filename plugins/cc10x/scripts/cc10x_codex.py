@@ -49,22 +49,31 @@ def forward(result: subprocess.CompletedProcess) -> int:
 
 
 def patch_operations(command: str) -> list[tuple[str, str, str | None]]:
-    """Read operation headers; content lines have their own +, - or space prefix."""
-    lines = command.splitlines()
-    if not lines or lines[0] != "*** Begin Patch" or lines[-1] != "*** End Patch":
+    """Read native operation headers without stripping update context prefixes.
+
+    Matches rust-v0.174.0 parser.rs lenient boundaries and streaming_parser.rs:
+    header states trim both ends; update hunks trim only the right end, since
+    a leading space denotes file content rather than another operation.
+    """
+    lines = command.strip().splitlines()
+    if (len(lines) >= 4 and lines[0] in ("<<EOF", "<<'EOF'", '<<"EOF"')
+            and lines[-1].endswith("EOF")):
+        lines = lines[1:-1]
+    if not lines or lines[0].strip() != "*** Begin Patch" or lines[-1].strip() != "*** End Patch":
         raise ValueError("unrecognized apply_patch envelope")
     operations: list[tuple[str, str, str | None]] = []
+    mode = None
     for line in lines[1:-1]:
-        match = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+)$", line)
+        metadata = line.rstrip() if mode == "Update" else line.strip()
+        match = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+)$", metadata)
         if match:
             operations.append((match[1], match[2], None))
-        elif line.startswith("*** Move to: "):
+            mode = match[1]
+        elif metadata.startswith("*** Move to: "):
             if not operations or operations[-1][0] != "Update" or operations[-1][2] is not None:
                 raise ValueError("unrecognized apply_patch move")
             kind, path, _ = operations[-1]
-            operations[-1] = (kind, path, line[len("*** Move to: "):])
-    if not operations:
-        raise ValueError("apply_patch has no operation headers")
+            operations[-1] = (kind, path, metadata[len("*** Move to: "):])
     return operations
 
 
