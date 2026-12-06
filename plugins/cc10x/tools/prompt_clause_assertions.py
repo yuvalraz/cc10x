@@ -156,12 +156,7 @@ RULE_1A_ROW = (
     "| 1a | Blocking issue in BUILD/DEBUG (in BUILD: the blocking set, `### Scope resolution`) | Router creates one REM-FIX"
     " for the whole blocking set with `scope:ALL_ISSUES`, blocks downstream tasks, stop. |"
 )
-RULE_1B_ROW = (
-    "| 1b | Non-blocking (MEDIUM or LOW) findings | In BUILD, append MEDIUM and LOW findings to `deferred_findings` (no REM-FIX)."
-    " In DEBUG, auto-create a REM-FIX for MEDIUM findings, and append each LOW to `deferred_findings` with `severity: low`"
-    " when its review returns, with no REM-FIX; DEBUG lists them at memory finalization (`SKILL.md` §13), never at"
-    " BUILD-DONE. In REVIEW, ask whether to start BUILD. |"
-)
+RULE_1B_ROW = '| 1b | Non-blocking (MEDIUM or LOW) findings | In BUILD, append MEDIUM and LOW findings to `deferred_findings` (no REM-FIX). In DEBUG, auto-create a REM-FIX for non-polish MEDIUM findings; append optional polish and each LOW to `deferred_findings` with its normalized severity and no REM-FIX. DEBUG lists every deferred item at memory finalization (`SKILL.md` §13), never at BUILD-DONE. In REVIEW, ask whether to start BUILD. |'
 RULE_2_ROW = (
     "| 2 | Reviewer verdict is Approve but failure-hunter reports HIGH issues | Remediate: HIGH is in the blocking set, so rule 1a"
     " creates the REM-FIX. No ask. |"
@@ -248,18 +243,8 @@ ROUTER_HANDOFF_NO_QUOTE = (
 VERIFIER_NO_QUOTE = (
     "A finding handed over with no file:line quote at all is `validated: degraded`, never `false`."
 )
-ROUTER_DEBUG_LOW = (
-    "- List each `severity: low` entry of the workflow's `deferred_findings` (source, finding, file:line) under that"
-    " `[DEBUG-RESET]` summary in"
-    " `activeContext.md ## Recent Changes` and in the completion message: in DEBUG a LOW gets no REM-FIX"
-    " (`references/remediation-and-research.md` rule 1b), and this list is where it goes."
-)
-DEBUG_WORKFLOW_LOW = (
-    "LOW findings get no REM-FIX in DEBUG (`remediation-and-research.md` rule 1b). When a DEBUG review returns, the router"
-    " appends each LOW to `deferred_findings` with `severity: low`; at memory finalization it lists each one (source,"
-    " finding, file:line) under the `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion"
-    " message (`SKILL.md` §13 For DEBUG), never at BUILD-DONE."
-)
+ROUTER_DEBUG_LOW = "- List every entry of the workflow's `deferred_findings` (source, severity, finding, file:line) under that `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message: DEBUG defers optional polish and remaining LOW findings (`references/remediation-and-research.md` rule 1b), and this list is where they go."
+DEBUG_WORKFLOW_LOW = 'Optional polish is deferred in DEBUG unless explicitly required by the user, before applying the non-polish MEDIUM auto-fix rule (`remediation-and-research.md` rule 1b). When a DEBUG review returns, append optional polish and each remaining LOW to `deferred_findings` with its normalized severity; at memory finalization list every deferred item (source, severity, finding, file:line) under the `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message (`SKILL.md` §13 For DEBUG), never at BUILD-DONE. Verified acceptance, correctness and compatibility gaps remain required under impact normalization.'
 # Scope cut: this round ships P1 and P2 only; the MEDIUM fix wave and the mandatory final review are a later round.
 ROUTER_BUILD_TRIVIAL_DEFERRED = (
     "- When `build_scope=trivial`, list each `deferred_findings` entry (source, severity, finding) in the completion"
@@ -533,7 +518,7 @@ REVIEWER_BUILD_SCOPE = (
 )
 REVIEWER_NON_BLOCKING = "**If only MEDIUM or LOW issues are found:**"
 REVIEWER_NON_BLOCKING_ACTION = (
-    "→ Report them under `### Findings` with their severity; the router defers them (BUILD), or fixes MEDIUM and lists LOW"
+    "→ Report them under `### Findings` with their severity; the router defers them (BUILD), or fixes non-polish MEDIUM and lists optional polish plus remaining LOW"
     " under the `[DEBUG-RESET]` summary (DEBUG). Do NOT create a task."
 )
 AGENT_DEFERRED_LINE = (
@@ -5964,6 +5949,12 @@ ASSERTIONS = [
         ROUTER_REFS / "build-workflow.md",
         lambda text: "file as follow-up" not in text and text.count("one follow-up ticket") == 2,
         "deferred leftovers are filed as one follow-up ticket, not one per finding",
+    ),
+    A(
+        "loop quality: DEBUG defers optional polish and surfaces it at finalization",
+        ROUTER_REFS / "debug-workflow.md",
+        contains_all("Optional polish is deferred in DEBUG", "non-polish MEDIUM", "severity", "completion message"),
+        "route-specific medium handling cannot turn polish into mandatory remediation",
     ),
     A(
         "loop quality: receiving review shares current-revision triage and sibling closure",

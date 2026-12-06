@@ -759,7 +759,7 @@ For BUILD:
 For DEBUG:
 
 - Preserve the latest `[DEBUG-RESET: wf:{workflow_uuid}]` section in `## Recent Changes` and summarize the final result beneath it.
-- List each `severity: low` entry of the workflow's `deferred_findings` (source, finding, file:line) under that `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message: in DEBUG a LOW gets no REM-FIX (`references/remediation-and-research.md` rule 1b), and this list is where it goes.
+- List every entry of the workflow's `deferred_findings` (source, severity, finding, file:line) under that `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message: DEBUG defers optional polish and remaining LOW findings (`references/remediation-and-research.md` rule 1b), and this list is where they go.
 
 ## 14. Hard Rules
 

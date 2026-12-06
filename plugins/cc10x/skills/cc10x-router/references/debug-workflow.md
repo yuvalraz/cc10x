@@ -49,9 +49,9 @@ TaskCreate({
 TaskUpdate({ taskId: memory_task_id, addBlockedBy: [verifier_task_id] })
 ```
 
-### DEBUG LOW findings
+### DEBUG deferred findings
 
-LOW findings get no REM-FIX in DEBUG (`remediation-and-research.md` rule 1b). When a DEBUG review returns, the router appends each LOW to `deferred_findings` with `severity: low`; at memory finalization it lists each one (source, finding, file:line) under the `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message (`SKILL.md` §13 For DEBUG), never at BUILD-DONE.
+Optional polish is deferred in DEBUG unless explicitly required by the user, before applying the non-polish MEDIUM auto-fix rule (`remediation-and-research.md` rule 1b). When a DEBUG review returns, append optional polish and each remaining LOW to `deferred_findings` with its normalized severity; at memory finalization list every deferred item (source, severity, finding, file:line) under the `[DEBUG-RESET]` summary in `activeContext.md ## Recent Changes` and in the completion message (`SKILL.md` §13 For DEBUG), never at BUILD-DONE. Verified acceptance, correctness and compatibility gaps remain required under impact normalization.
 
 ### DEBUG independence-test gate (opt-in fan-out)
 

@@ -66,12 +66,14 @@ NEVER re-dispatch the same agent with the same model on the same unchanged input
 
 ### Rule matrix
 
+Apply impact normalization first. Optional polish is deferred in BUILD and DEBUG unless explicitly required by the user; this exception precedes DEBUG's non-polish MEDIUM auto-fix rule. Preserve its severity and surface every deferred item at that route's finalization.
+
 | Rule | Condition | Action |
 | ------ | ----------- | -------- |
 | 0b | Legacy `STATUS=SELF_REMEDIATED` or blocked task state | Do not create a duplicate REM-FIX. Leave task blocked. |
 | 0c | bug-investigator sets `NEEDS_EXTERNAL_RESEARCH=true` | Spawn research tasks and re-invoke investigator. No REM-FIX yet. |
 | 1a | Blocking issue in BUILD/DEBUG (in BUILD: the blocking set, `### Scope resolution`) | Router creates one REM-FIX for the whole blocking set with `scope:ALL_ISSUES`, blocks downstream tasks, stop. |
-| 1b | Non-blocking (MEDIUM or LOW) findings | In BUILD, append MEDIUM and LOW findings to `deferred_findings` (no REM-FIX). In DEBUG, auto-create a REM-FIX for MEDIUM findings, and append each LOW to `deferred_findings` with `severity: low` when its review returns, with no REM-FIX; DEBUG lists them at memory finalization (`SKILL.md` §13), never at BUILD-DONE. In REVIEW, ask whether to start BUILD. |
+| 1b | Non-blocking (MEDIUM or LOW) findings | In BUILD, append MEDIUM and LOW findings to `deferred_findings` (no REM-FIX). In DEBUG, auto-create a REM-FIX for non-polish MEDIUM findings; append optional polish and each LOW to `deferred_findings` with its normalized severity and no REM-FIX. DEBUG lists every deferred item at memory finalization (`SKILL.md` §13), never at BUILD-DONE. In REVIEW, ask whether to start BUILD. |
 | 2 | Reviewer verdict is Approve but failure-hunter reports HIGH issues | Remediate: HIGH is in the blocking set, so rule 1a creates the REM-FIX. No ask. |
 | 2b | Planner needs clarification | Ask the user, persist answers, then restart PLAN with a fresh visible DAG after clarification. |
 | 2c | Investigator still investigating | Create follow-up investigation task with loop cap. |
