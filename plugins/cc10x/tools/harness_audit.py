@@ -388,6 +388,32 @@ def hook_entry_points(plugin_root: Path) -> set[str]:
     return found - NON_HOOK_CLIS
 
 
+def codex_hook_registration(plugin_root: Path) -> tuple[set[str], list[str]]:
+    """Validate the separate native registrations without adding them to Claude."""
+    native_scripts = {"cc10x_codex.py", "cc10x_codex_sessionstart.sh"}
+    hooks_path = plugin_root / "codex" / "hooks.json"
+    if not hooks_path.exists() and not any((plugin_root / "scripts" / p).exists() for p in native_scripts):
+        return set(), []  # legacy tree without the optional native port
+    events = {"SessionStart", "PostToolUse", "PreCompact", "PostCompact", "Stop", "SubagentStop", "PostModelRequest"}
+    errors: list[str] = []
+    try:
+        hooks = json.loads(read(hooks_path))["hooks"]
+        if not isinstance(hooks, dict) or set(hooks) != events:
+            return set(), ["codex/hooks.json must register exactly the supported native events"]
+        for event, groups in hooks.items():
+            expected = ('sh "${PLUGIN_ROOT}/scripts/cc10x_codex_sessionstart.sh"' if event == "SessionStart"
+                        else f'python3 "${{PLUGIN_ROOT}}/scripts/cc10x_codex.py" hook {event}')
+            commands = [h.get("command") for g in groups for h in g["hooks"] if h.get("type") == "command"]
+            if commands != [expected]:
+                errors.append(f"codex/hooks.json event {event} must register its native adapter once")
+        for script in sorted(native_scripts):
+            if not (plugin_root / "scripts" / script).is_file():
+                errors.append(f"codex/hooks.json references missing script {script}")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        return set(), [f"codex/hooks.json is invalid: {exc}"]
+    return native_scripts, errors
+
+
 def check_hook_registration(plugin_root: Path = PLUGIN_ROOT) -> list[str]:
     try:
         hooks = json.loads(read(plugin_root / "hooks" / "hooks.json"))["hooks"]
@@ -432,7 +458,9 @@ def check_hook_registration(plugin_root: Path = PLUGIN_ROOT) -> list[str]:
         if not commands:
             errors.append(f"hooks.json event {event} registers no hook command")
     scripts = {script for _, script in registered}
-    required = set(CORE_HOOK_SCRIPTS) | hook_entry_points(plugin_root)
+    native_scripts, native_errors = codex_hook_registration(plugin_root)
+    errors.extend(native_errors)
+    required = set(CORE_HOOK_SCRIPTS) | (hook_entry_points(plugin_root) - native_scripts)
     errors.extend(f"hooks.json does not register {script}" for script in sorted(required - scripts))
     errors.extend(
         f"hooks.json does not register {script} on event {event}"

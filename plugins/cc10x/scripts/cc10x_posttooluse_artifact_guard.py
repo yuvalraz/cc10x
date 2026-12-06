@@ -181,7 +181,7 @@ def main() -> int:
         # The router instructs the model to append events, but under context
         # pressure the model may skip it. This hook ensures every artifact
         # write gets a matching event log entry.
-        if target_is_artifact and payload:
+        if target_is_artifact and payload and not data.get("cc10x_codex_audit_only"):
             wf_id = payload.get("workflow_uuid") or payload.get("workflow_id")
             if wf_id:
                 appended = workflow_event_log_append(

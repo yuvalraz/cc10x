@@ -1,0 +1,12 @@
+{
+  "description": "Opt-in native cc10x hooks; separate state for each Codex session.",
+  "hooks": {
+    "SessionStart": [{"matcher": "startup|resume|clear|compact|fork", "hooks": [{"type": "command", "command": "sh \"${PLUGIN_ROOT}/scripts/cc10x_codex_sessionstart.sh\"", "timeout": 15}]}],
+    "PostToolUse": [{"matcher": "Bash|apply_patch|Edit|Write", "hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook PostToolUse", "timeout": 15}]}],
+    "PreCompact": [{"hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook PreCompact", "timeout": 10}]}],
+    "PostCompact": [{"hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook PostCompact", "timeout": 10}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook Stop", "timeout": 10}]}],
+    "SubagentStop": [{"hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook SubagentStop", "timeout": 10}]}],
+    "PostModelRequest": [{"hooks": [{"type": "command", "command": "python3 \"${PLUGIN_ROOT}/scripts/cc10x_codex.py\" hook PostModelRequest", "timeout": 5}]}]
+  }
+}

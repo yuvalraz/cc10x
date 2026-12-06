@@ -435,6 +435,23 @@ def test_hook_registration_passes_on_the_real_tree():
     assert harness_audit.check_hook_registration() == []
 
 
+def test_native_hook_registration_cannot_drop_a_supported_event(tmp_path):
+    root = make_tree(tmp_path)
+    path = root / "plugins/cc10x/codex/hooks.json"
+    data = json.loads(path.read_text())
+    del data["hooks"]["PostToolUse"]
+    path.write_text(json.dumps(data))
+    errors = harness_audit.check_hook_registration(root / "plugins/cc10x")
+    assert any("codex/hooks.json" in error for error in errors)
+
+
+def test_native_adapter_removal_is_named(tmp_path):
+    root = make_tree(tmp_path)
+    (root / "plugins/cc10x/scripts/cc10x_codex.py").unlink()
+    errors = harness_audit.check_hook_registration(root / "plugins/cc10x")
+    assert "codex/hooks.json references missing script cc10x_codex.py" in errors
+
+
 def test_a_removed_hook_script_is_named(tmp_path):
     root = make_tree(tmp_path)
     (root / "plugins/cc10x/scripts/cc10x_state_persist.py").unlink()
