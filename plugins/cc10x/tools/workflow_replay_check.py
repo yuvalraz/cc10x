@@ -1920,25 +1920,26 @@ def read_events_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def successfully_completed(artifact: dict, events: list) -> bool:
-    """Successful terminal outcome, excluding a later user-ended workflow_failed."""
-    terminal = []
+    """Classify the current lifecycle, preserving resumes and user-ended failure."""
+    latest_records = []
     for records in (artifact["status_history"], events):
-        latest = next((e for e in reversed(records)
-                       if e["event"] in TERMINAL_EVENTS and e.get("agent") != "hook"), None)
+        latest = next((e for e in reversed(records) if e.get("agent") != "hook"), None)
         if latest is not None:
-            terminal.append(latest)
-    if len(terminal) == 2:
+            latest_records.append(latest)
+    if len(latest_records) == 2:
         # As in hooklib's finished-workflow check, comparable source timestamps decide.
         try:
-            stamps = [datetime.fromisoformat(e["ts"].replace("Z", "+00:00")) for e in terminal]
+            stamps = [datetime.fromisoformat(e["ts"].replace("Z", "+00:00")) for e in latest_records]
             stamps = [stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc) for stamp in stamps]
             if stamps[0] != stamps[1]:
-                terminal = [terminal[0 if stamps[0] > stamps[1] else 1]]
+                latest_records = [latest_records[0 if stamps[0] > stamps[1] else 1]]
         except (KeyError, AttributeError, TypeError, ValueError):
             pass
-    if terminal:
-        # Ambiguous source order must not let a failure waive a successful completion's proof.
-        return any(e["event"] != "workflow_failed" for e in terminal)
+    # Ambiguous source order must not waive a successful completion's proof.
+    if any(e["event"] in {"memory_finalized", "workflow_completed"} for e in latest_records):
+        return True
+    if latest_records and all(e["event"] == "workflow_failed" for e in latest_records):
+        return False
     status = artifact.get("phase_status")
     return (artifact.get("phase_cursor") == "memory-finalize"
             and isinstance(status, dict) and status.get("memory-finalize") == "completed")

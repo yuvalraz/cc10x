@@ -1626,7 +1626,8 @@ def test_build_finalization_uses_latest_terminal_outcome(tmp_path, source, faile
         finalized["ts"] = failed["ts"]
     note = {"event": "artifact_mutated", "agent": "hook", "ts": "2026-10-07T10:00:00Z"}
     if source == "history":
-        artifact["status_history"] = records + [{"event": "note"}]
+        artifact["status_history"] = records
+        _write_events(path, note)
     elif source == "events":
         _write_events(path, *records, note)
     else:
@@ -1636,6 +1637,50 @@ def test_build_finalization_uses_latest_terminal_outcome(tmp_path, source, faile
     result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
     expected = 0 if failed_last and not source.endswith("timestamps") else 1
     assert result.returncode == expected, result.stdout + result.stderr
+    if expected:
+        assert "completed BUILD lacks independent final review closure" in result.stderr
+
+
+@pytest.mark.parametrize("source", ["history", "events", "history-newer", "events-newer"])
+@pytest.mark.parametrize("ordering", ["ordered", "missing-timestamps", "equal-timestamps"])
+@pytest.mark.parametrize("prior,current,status,expected,ambiguous", [
+    ("workflow_failed", "resumed", "completed", 1, 1),
+    ("workflow_failed", "phase_started", "completed", 1, 1),
+    ("memory_finalized", "resumed", "in_progress", 0, 1),
+    ("memory_finalized", "phase_started", "in_progress", 0, 1),
+    ("workflow_failed", "resumed", "in_progress", 0, 0),
+    ("memory_finalized", "resumed", "completed", 1, 1),
+])
+def test_build_finalization_respects_current_lifecycle(tmp_path, source, ordering, prior, current, status, expected, ambiguous):
+    path = skeleton_artifact(tmp_path, "BUILD", phase_cursor="memory-finalize")
+    artifact = json.loads(path.read_text())
+    artifact["phase_status"]["memory-finalize"] = status
+    artifact["results"]["review_budget"] = {
+        "owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2,
+    }
+    records = [{"event": prior, "ts": "2026-10-07T09:30:00Z"},
+               {"event": current, "ts": "2026-10-07T09:40:00Z"}]
+    if ordering == "missing-timestamps":
+        for record in records:
+            record.pop("ts")
+    elif ordering == "equal-timestamps":
+        records[1]["ts"] = records[0]["ts"]
+    events = []
+    if source == "history":
+        artifact["status_history"] = records
+    elif source == "events":
+        events = records
+    else:
+        artifact["status_history"] = [records[-1 if source == "history-newer" else 0]]
+        events = [records[0 if source == "history-newer" else -1]]
+        if ordering != "ordered":
+            expected = ambiguous
+    _write_events(path, *events,
+                  {"event": "artifact_mutated", "agent": "hook", "ts": "2026-10-07T10:00:00Z"},
+                  {"event": "compact_occurred", "agent": "hook", "ts": "2026-10-07T10:01:00Z"})
+    path.write_text(json.dumps(artifact))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    assert result.returncode == expected, "final proof ignored current lifecycle: " + result.stdout + result.stderr
     if expected:
         assert "completed BUILD lacks independent final review closure" in result.stderr
 
