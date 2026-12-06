@@ -360,6 +360,18 @@ class CodexTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('"decision": "audit"', (self.native / "cc10x-hook-events.log").read_text())
 
+    def test_native_delete_rejects_fifo_mode_override_without_blocking(self):
+        target = self.artifact(self.native)
+        target.unlink()
+        data = Path(self.tmp.name) / "plugin-data"
+        data.mkdir()
+        os.mkfifo(data / "hook-mode.json")
+        patch = f"*** Begin Patch\n*** Delete File: {target}\n*** End Patch"
+        result = self.run_script("cc10x_codex.py", {"hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}}, "hook", "PostToolUse", env={"PLUGIN_DATA": str(data)}, timeout=3)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("was removed", result.stderr)
+        self.assertIn("invalid_hook_mode", (self.native / "cc10x-hook-events.log").read_text())
+
     def test_mode_marker_symlink_cannot_create_external_file(self):
         target = self.artifact(self.native)
         target.write_text("{")

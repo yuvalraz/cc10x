@@ -209,6 +209,10 @@ def resolve_hook_mode(
 def _read_mode_layer(path: Path) -> Any:
     if not path.exists():
         return _MODE_MISSING
+    # Native delete checks load mode in-process, outside the shared-command
+    # timeout. Refuse FIFOs/devices/directories (and symlinks) before opening.
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path):
+        return _MODE_CORRUPT
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
