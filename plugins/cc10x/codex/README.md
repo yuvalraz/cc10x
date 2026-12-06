@@ -27,7 +27,7 @@ The native SessionStart context supplies the exact root. Without hook context, `
 |---|---|
 | Skill/role guidance, router gates | Shared canonical sources through thin native adapters; actual fresh Codex subagents when available |
 | SessionStart preflight/resume | One sequential wrapper, session-scoped state |
-| Artifact integrity on patch edits | All Add/Update/Delete/Move targets in this session; post-write feedback, never rollback |
+| Artifact integrity on patch edits | Enumerated Add/Update/Delete/Move targets in this session; bounded post-write checks, never rollback |
 | Bash workflow writes | Heuristic audit only; raw hook stdout may omit exit status |
 | PreCompact / PostCompact / Stop | Scoped snapshots/events; continuation Stop bounded |
 | SubagentStop | Actual ID/type and available report marker; no transcript parsing or invented role completion |
@@ -37,6 +37,8 @@ The native SessionStart context supplies the exact root. Without hook context, `
 | Background scheduling | No scheduler is added; hooks do not create future model turns |
 
 Patch checks validate the resulting filesystem state, including corruption and stale plan-review closure, but do not infer successful mutation from unstructured tool output. The router remains responsible for event append and contract validation. Missing/disabled hooks or missing subagent tools must be reported honestly; readable instructions alone do not establish enforcement or independent review.
+
+Patch validation shares a 10-second budget under the host's 15-second hook deadline. A timeout or invocation failure stops further checks, reports the unvalidated remainder and preserves any earlier blocking feedback. Execution failures return an error, while invalid or foreign hook inputs are skipped without selecting shared state. Native readers ignore non-regular workflow candidates and event logs; an explicitly checked non-regular artifact is reported as invalid.
 
 ## Update and remove
 

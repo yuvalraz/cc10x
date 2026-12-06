@@ -39,14 +39,14 @@ class CodexTest(unittest.TestCase):
         path.with_suffix(".events.jsonl").write_text("")
         return path
 
-    def run_script(self, script, event, *args, env=None):
+    def run_script(self, script, event, *args, env=None, timeout=10):
         environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                        "HOME": self.tmp.name, "CLAUDE_PROJECT_DIR": str(self.project),
                        "CLAUDE_PLUGIN_ROOT": str(PLUGIN), **(env or {})}
         data = {"cwd": str(self.project), "session_id": self.session, **event}
         return subprocess.run([sys.executable, str(SCRIPTS / script), *args],
                               input=json.dumps(data), text=True, capture_output=True,
-                              cwd=self.project, env=environment, timeout=10)
+                              cwd=self.project, env=environment, timeout=timeout)
 
     def test_native_snapshot_does_not_select_newer_claude_workflow(self):
         self.artifact(self.native)
@@ -89,6 +89,103 @@ class CodexTest(unittest.TestCase):
         self.assertIn("wf-first.json", result.stderr)
         self.assertIn("wf-second.json", result.stderr)
         self.assertIn("already written", result.stderr)
+
+    def test_integrity_result_survives_later_shared_timeout(self):
+        first = self.artifact(self.native, "wf-first")
+        middle = self.artifact(self.native, "wf-timeout")
+        last = self.artifact(self.native, "wf-last")
+        first.write_text("{")
+        last.write_text("{")
+        # Keep the first real guard; inject a subprocess failure at
+        # the middle boundary so FIFO prevention cannot hide aggregation bugs.
+        runner = Path(self.tmp.name) / "timeout_hook.py"
+        runner.write_text(
+            "import sys, subprocess\n"
+            f"sys.path.insert(0, {str(SCRIPTS)!r})\n"
+            "import cc10x_codex as adapter\n"
+            "original = adapter.run_shared\n"
+            "def fail_middle(script, data, *args, **kwargs):\n"
+            "    if data.get('tool_input', {}).get('file_path', '').endswith('wf-timeout.json'):\n"
+            "        print('TIMEOUT_INJECTED', file=sys.stderr)\n"
+            "        raise subprocess.TimeoutExpired(['shared-guard'], 8)\n"
+            "    return original(script, data, *args, **kwargs)\n"
+            "adapter.run_shared = fail_middle\n"
+            "raise SystemExit(adapter.hook('PostToolUse'))\n"
+        )
+        for targets, expected in (([first, middle, last], 2), ([middle], 1)):
+            with self.subTest(expected=expected):
+                patch = "*** Begin Patch\n" + "".join(f"*** Update File: {path}\n@@\n-x\n+y\n" for path in targets) + "*** End Patch"
+                result = self.run_script(str(runner), {"hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}})
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn("timed out", result.stderr)
+                self.assertNotIn("hook skipped", result.stderr)
+                self.assertEqual(result.stderr.count("TIMEOUT_INJECTED"), 1)
+                if expected == 2:
+                    self.assertIn("wf-first.json", result.stderr)
+                    self.assertNotIn("wf-last.json", result.stderr)
+                    self.assertIn("1 remaining target(s) are unvalidated", result.stderr)
+
+    def test_native_patch_checks_share_one_deadline(self):
+        first = self.artifact(self.native, "wf-first")
+        second = self.artifact(self.native, "wf-second")
+        first.write_text("{")
+        runner = Path(self.tmp.name) / "deadline_hook.py"
+        runner.write_text(
+            "import sys, subprocess\n"
+            f"sys.path.insert(0, {str(SCRIPTS)!r})\n"
+            "import cc10x_codex as adapter\n"
+            "clock = iter([100, 100, 109.5])\n"
+            "adapter.time.monotonic = lambda: next(clock)\n"
+            "original = adapter.run_shared\n"
+            "def limit(script, data, *args, **kwargs):\n"
+            "    if data['tool_input']['file_path'].endswith('wf-second.json'):\n"
+            "        print('remaining_timeout=' + str(kwargs.get('timeout')), file=sys.stderr)\n"
+            "        raise subprocess.TimeoutExpired(['shared-guard'], kwargs.get('timeout', 8))\n"
+            "    return original(script, data, *args, **kwargs)\n"
+            "adapter.run_shared = limit\n"
+            "raise SystemExit(adapter.hook('PostToolUse'))\n"
+        )
+        patch = "*** Begin Patch\n" + "".join(f"*** Update File: {path}\n@@\n-x\n+y\n" for path in (first, second)) + "*** End Patch"
+        result = self.run_script(str(runner), {"hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}})
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("remaining_timeout=0.5", result.stderr)
+        self.assertIn("wf-first.json", result.stderr)
+
+    def test_native_nonstandard_target_never_reads_newest_fifo(self):
+        first = self.artifact(self.native, "wf-first")
+        first.write_text("{")
+        target = first.with_name("workflow.json")
+        target.write_text("{")
+        os.mkfifo(first.with_name("wf-unreadable.json"))
+        patch = "*** Begin Patch\n" + "".join(f"*** Update File: {path}\n@@\n-x\n+y\n" for path in (first, target)) + "*** End Patch"
+        result = self.run_script("cc10x_codex.py", {"hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}}, "hook", "PostToolUse", timeout=3)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("wf-first.json", result.stderr)
+        self.assertIn("workflow.json", result.stderr)
+        self.assertNotIn("timed out", result.stderr)
+
+    def test_native_resume_skips_nonregular_artifacts_and_event_logs(self):
+        target = self.artifact(self.native)
+        os.mkfifo(target.with_name("wf-fifo.json"))
+        target.with_name("wf-directory.json").mkdir()
+        log = target.with_suffix(".events.jsonl")
+        log.unlink()
+        os.mkfifo(log)
+        for event in ("SessionStart", "Stop", "PostCompact"):
+            with self.subTest(event=event):
+                result = self.run_script("cc10x_codex.py", {"hook_event_name": event}, "hook", event, timeout=3)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("timed out", result.stderr)
+        self.assertEqual(json.loads((self.native / "stop-state.json").read_text())["workflow_uuid"], "wf-native")
+
+    def test_native_patch_fifo_target_is_reported_without_reading_it(self):
+        first = self.artifact(self.native)
+        fifo = first.with_name("wf-fifo.json")
+        os.mkfifo(fifo)
+        patch = f"*** Begin Patch\n*** Update File: {fifo}\n@@\n-x\n+y\n*** End Patch"
+        result = self.run_script("cc10x_codex.py", {"hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}}, "hook", "PostToolUse", timeout=3)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("NotRegularFile", result.stderr)
 
     def test_native_lenient_patch_envelopes_and_headers_are_checked(self):
         target = self.artifact(self.native)

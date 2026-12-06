@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 from cc10x_hooklib import configured_native_state_root, git_checkout_root, load_mode, log_event
 
@@ -36,10 +37,10 @@ def context(cwd: str, session: str) -> dict:
             "relative_state_root": str(root.relative_to(project)), "plugin_root": str(PLUGIN)}
 
 
-def run_shared(script: str, data: dict, *args: str) -> subprocess.CompletedProcess:
+def run_shared(script: str, data: dict, *args: str, timeout: float = 8) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(PLUGIN / "scripts" / script), *args],
                           input=json.dumps(data), text=True, capture_output=True,
-                          cwd=data["cwd"], timeout=8)
+                          cwd=data["cwd"], timeout=timeout)
 
 
 def forward(result: subprocess.CompletedProcess) -> int:
@@ -86,6 +87,9 @@ def tool_failed(response: object) -> bool:
 
 
 def post_tool(data: dict, scope: dict) -> int:
+    # Leave headroom under the registered 15-second host hook timeout. A long
+    # patch must not lose already-produced integrity feedback to host timeout.
+    deadline = time.monotonic() + 10
     inputs = data.get("tool_input")
     if not isinstance(inputs, dict) or tool_failed(data.get("tool_response")):
         return 0
@@ -104,7 +108,11 @@ def post_tool(data: dict, scope: dict) -> int:
         return 0
     if data.get("tool_name") != "apply_patch":
         return 0
-    operations = patch_operations(command)
+    try:
+        operations = patch_operations(command)
+    except ValueError as exc:
+        print(f"CC10X Codex hook skipped: {exc}", file=sys.stderr)
+        return 0
     workflow_dir = Path(scope["state_root"]) / "workflows"
     targets: dict[Path, str] = {}
     for kind, source, destination in operations:
@@ -117,22 +125,30 @@ def post_tool(data: dict, scope: dict) -> int:
             if original != target:
                 targets.pop(original, None)
     result_code = 0
-    for target, operation in targets.items():
-        if operation == "removed" and not target.exists():
-            log_event("plugin_codex_artifact_removed", {"event": "artifact_removed", "path": str(target), "decision": "audit"})
-            if load_mode().get("artifactIntegrity") == "block":
-                print(f"CC10X workflow artifact {target.name} was removed. The operation already happened; confirm the removal was intended or restore its workflow state.", file=sys.stderr)
-                result_code = 2
-            continue
-        if not target.exists():
-            continue  # no-op/failed patch: never substitute the newest artifact
-        checked = run_shared("cc10x_posttooluse_artifact_guard.py", {
-            **data, "tool_name": "Write", "tool_input": {"file_path": str(target)},
-            "cc10x_codex_audit_only": True,
-        })
-        forward(checked)
-        if checked.returncode:
-            result_code = 2 if checked.returncode == 2 else max(result_code, 1)
+    for index, (target, operation) in enumerate(targets.items()):
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("PostToolUse validation budget exhausted")
+            if operation == "removed" and not target.exists():
+                log_event("plugin_codex_artifact_removed", {"event": "artifact_removed", "path": str(target), "decision": "audit"})
+                if load_mode().get("artifactIntegrity") == "block":
+                    print(f"CC10X workflow artifact {target.name} was removed. The operation already happened; confirm the removal was intended or restore its workflow state.", file=sys.stderr)
+                    result_code = 2
+                continue
+            if not target.exists():
+                continue  # no-op/failed patch: never substitute the newest artifact
+            checked = run_shared("cc10x_posttooluse_artifact_guard.py", {
+                **data, "tool_name": "Write", "tool_input": {"file_path": str(target)},
+                "cc10x_codex_audit_only": True,
+            }, timeout=min(8, remaining))
+            forward(checked)
+            if checked.returncode:
+                result_code = 2 if checked.returncode == 2 else max(result_code, 1)
+        except (ValueError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
+            print(f"CC10X Codex validation failed for {target.name}: {exc}. "
+                  f"This target and {len(targets) - index - 1} remaining target(s) are unvalidated.", file=sys.stderr)
+            return max(result_code, 1)
     return result_code
 
 
@@ -144,6 +160,10 @@ def hook(event: str) -> int:
         if data.get("hook_event_name", event) != event:
             raise ValueError("hook event does not match the configured handler")
         scope = context(data.get("cwd"), data.get("session_id"))
+    except (ValueError, TypeError, OSError) as exc:
+        print(f"CC10X Codex hook skipped: {exc}", file=sys.stderr)
+        return 0  # invalid/foreign input must never fall back to shared state
+    try:
         if event == "SessionStart":
             result = run_shared("cc10x_sessionstart_context.py", data)
             message = (f"CC10X Codex session: state_root={scope['state_root']}; session_id={scope['session_id']}. "
@@ -173,8 +193,8 @@ def hook(event: str) -> int:
             log_event("plugin_codex_model_request_failed", {"event": "model_request_failed", "decision": "audit", "status": data["status"]})
         return 0
     except (ValueError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
-        print(f"CC10X Codex hook skipped: {exc}", file=sys.stderr)
-        return 0  # invalid/foreign input must never fall back to shared state
+        print(f"CC10X Codex hook failed: {exc}", file=sys.stderr)
+        return 1  # execution failure is not a successful or skipped check
 
 
 def role_prompt(role: str, state: str) -> str:
