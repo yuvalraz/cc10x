@@ -6,6 +6,7 @@ import json
 import os
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1918,6 +1919,31 @@ def read_events_jsonl(path: Path) -> list[dict[str, Any]]:
     return events
 
 
+def successfully_completed(artifact: dict, events: list) -> bool:
+    """Successful terminal outcome, excluding a later user-ended workflow_failed."""
+    terminal = []
+    for records in (artifact["status_history"], events):
+        latest = next((e for e in reversed(records)
+                       if e["event"] in TERMINAL_EVENTS and e.get("agent") != "hook"), None)
+        if latest is not None:
+            terminal.append(latest)
+    if len(terminal) == 2:
+        # As in hooklib's finished-workflow check, comparable source timestamps decide.
+        try:
+            stamps = [datetime.fromisoformat(e["ts"].replace("Z", "+00:00")) for e in terminal]
+            stamps = [stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc) for stamp in stamps]
+            if stamps[0] != stamps[1]:
+                terminal = [terminal[0 if stamps[0] > stamps[1] else 1]]
+        except (KeyError, AttributeError, TypeError, ValueError):
+            pass
+    if terminal:
+        # Ambiguous source order must not let a failure waive a successful completion's proof.
+        return any(e["event"] != "workflow_failed" for e in terminal)
+    status = artifact.get("phase_status")
+    return (artifact.get("phase_cursor") == "memory-finalize"
+            and isinstance(status, dict) and status.get("memory-finalize") == "completed")
+
+
 def validate_review_records(label: str, artifact: dict, events: list) -> None:
     """Additive records: old artifacts retain their existing full-review path."""
     results = artifact["results"]
@@ -1958,8 +1984,7 @@ def validate_review_records(label: str, artifact: dict, events: list) -> None:
         require(all(type(closure.get(k)) is bool for k in ("independent_review", "independent_verification")),
                 f"{label}: review closure needs independent check status")
         require(closure["reviewed_identity"] == closure["current_identity"], f"{label}: stale review closure")
-    completed = any(e["event"] == "workflow_completed" for e in artifact["status_history"] + events)
-    if completed and budget is not None and artifact["workflow_type"] == "BUILD":
+    if budget is not None and artifact["workflow_type"] == "BUILD" and successfully_completed(artifact, events):
         require(closure is not None and closure["independent_review"] and closure["independent_verification"],
                 f"{label}: completed BUILD lacks independent final review closure")
 

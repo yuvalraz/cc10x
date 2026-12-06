@@ -99,9 +99,17 @@ def test_artifact_rejects_invalid_review_records(tmp_path, record):
 
 
 @pytest.mark.parametrize("count,duplicate_result,expected", [(5, False, 0), (6, False, 1), (5, True, 0)])
-def test_review_ledger_counts_attempts_once(tmp_path, count, duplicate_result, expected):
+@pytest.mark.parametrize("finalized", [False, True])
+def test_review_ledger_counts_attempts_once(tmp_path, count, duplicate_result, expected, finalized):
     artifact = json.loads((REPO / "plugins/cc10x/tests/fixtures/build-remediation-loop.json").read_text())["starting_artifact"]
     artifact["results"]["review_budget"] = {"owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2}
+    if finalized:
+        artifact["phase_cursor"] = "memory-finalize"
+        artifact["status_history"] = [FINALIZED]
+        artifact["results"]["review_closure"] = {
+            "reviewed_identity": "current", "current_identity": "current", "scope": "whole",
+            "independent_review": True, "independent_verification": True,
+        }
     path = tmp_path / "wf-ledger.json"
     path.write_text(json.dumps(artifact))
     events = [{"event": "review_dispatched", "agent": "code-reviewer",
@@ -1544,6 +1552,92 @@ def test_artifact_mode_rejects_a_completed_workflow_that_never_finalized_memory(
 
 
 DONE = {"event": "workflow_completed", "ts": "2026-10-07T09:40:00Z", "phase": "memory-finalize"}
+
+
+@pytest.mark.parametrize("completion", ["history", "events", "phase", "completed-history", "completed-events"])
+@pytest.mark.parametrize("proof", ["missing", "unreviewed", "unverified", "verified", "legacy"])
+def test_build_finalization_requires_independent_closure(tmp_path, completion, proof):
+    path = skeleton_artifact(tmp_path, "BUILD", phase_cursor="memory-finalize")
+    artifact = json.loads(path.read_text())
+    if proof != "legacy":
+        artifact["results"]["review_budget"] = {
+            "owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2,
+        }
+    if proof not in ("missing", "legacy"):
+        artifact["results"]["review_closure"] = {
+            "reviewed_identity": "current", "current_identity": "current", "scope": "whole",
+            "independent_review": proof != "unreviewed",
+            "independent_verification": proof != "unverified",
+        }
+    if completion == "phase":
+        artifact["phase_status"]["memory-finalize"] = "completed"
+    else:
+        records = [FINALIZED] + ([DONE] if completion.startswith("completed-") else [])
+        if completion.endswith("history"):
+            artifact["status_history"] = records
+        else:
+            _write_events(path, *records)
+    path.write_text(json.dumps(artifact))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    expected = 0 if proof in ("verified", "legacy") else 1
+    assert result.returncode == expected, "successful BUILD finalization bypassed independent closure: " + result.stdout + result.stderr
+    if expected:
+        assert "completed BUILD lacks independent final review closure" in result.stderr
+
+
+@pytest.mark.parametrize("source", ["history", "events"])
+@pytest.mark.parametrize("event,status", [
+    ("workflow_failed", "failed"), ("workflow_failed", "blocked"),
+    ("workflow_failed", "cancelled"), (None, "in_progress"),
+])
+def test_unsuccessful_or_pending_build_does_not_require_final_closure(tmp_path, source, event, status):
+    path = skeleton_artifact(tmp_path, "BUILD", phase_cursor="memory-finalize")
+    artifact = json.loads(path.read_text())
+    artifact["results"]["review_budget"] = {
+        "owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2,
+    }
+    artifact["phase_status"]["memory-finalize"] = status
+    if event:
+        if source == "history":
+            artifact["status_history"] = [{"event": event}]
+        else:
+            _write_events(path, {"event": event})
+    path.write_text(json.dumps(artifact))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("source", ["history", "events", "history-newer", "events-newer", "missing-timestamps", "equal-timestamps"])
+@pytest.mark.parametrize("failed_last", [False, True])
+def test_build_finalization_uses_latest_terminal_outcome(tmp_path, source, failed_last):
+    path = skeleton_artifact(tmp_path, "BUILD", phase_cursor="memory-finalize")
+    artifact = json.loads(path.read_text())
+    artifact["phase_status"]["memory-finalize"] = "completed"
+    artifact["results"]["review_budget"] = {
+        "owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2,
+    }
+    failed = {"event": "workflow_failed", "ts": "2026-10-07T09:40:00Z"}
+    finalized = dict(FINALIZED, ts="2026-10-07T09:30:00Z" if failed_last else "2026-10-07T09:50:00Z")
+    records = [finalized, failed] if failed_last else [failed, finalized]
+    if source == "missing-timestamps":
+        for record in records:
+            record.pop("ts")
+    elif source == "equal-timestamps":
+        finalized["ts"] = failed["ts"]
+    note = {"event": "artifact_mutated", "agent": "hook", "ts": "2026-10-07T10:00:00Z"}
+    if source == "history":
+        artifact["status_history"] = records + [{"event": "note"}]
+    elif source == "events":
+        _write_events(path, *records, note)
+    else:
+        artifact["status_history"] = [records[-1 if source == "history-newer" else 0]]
+        _write_events(path, records[0 if source == "history-newer" else -1], note)
+    path.write_text(json.dumps(artifact))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    expected = 0 if failed_last and not source.endswith("timestamps") else 1
+    assert result.returncode == expected, result.stdout + result.stderr
+    if expected:
+        assert "completed BUILD lacks independent final review closure" in result.stderr
 
 
 @pytest.mark.parametrize("workflow_type", ["ORIENT", "pending"])
