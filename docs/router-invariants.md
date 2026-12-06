@@ -58,7 +58,7 @@ Validated against the live plugin surface:
 ### INV-026: Fresh planning review is bounded and planner-owned
 
 **Covers:** Router `## 5. Workflow Preparation`, `## 9. Remediation And Workflow Rules`, planner, `plan-gap-reviewer`
-**Enforces:** Every PLAN workflow pre-creates a DAG-visible bounded fresh-review chain (`plan-create -> plan-review-gap-1 -> re-plan -> plan-review-gap-2 -> memory-finalize`) capped at two `REVIEW_MODE: fresh` passes. Amendments to a saved plan are verified by an on-demand `plan-review-amendment` task (`REVIEW_MODE: amendment`) that is not pre-created, is uncapped, does not count against the fresh-pass cap and cannot close the review loop; `PLANNING_REVIEW_STATUS: passed` needs `plan_revision == last_reviewed_revision`. The planner remains the only writer and the router the only orchestration owner.
+**Enforces:** Every PLAN workflow pre-creates a DAG-visible bounded fresh-review chain (`plan-create -> plan-review-gap-1 -> re-plan -> plan-review-gap-2 -> memory-finalize`) capped at two `REVIEW_MODE: fresh` passes. Amendments to a saved plan are verified by an on-demand `plan-review-amendment` task (`REVIEW_MODE: amendment`) that is not pre-created, counts against the shared review budget but not the fresh-pass cap and cannot close the review loop; `PLANNING_REVIEW_STATUS: passed` needs `plan_revision == last_reviewed_revision`. The planner remains the only writer and the router the only orchestration owner.
 **If removed:** PLAN can drift into hidden dynamic orchestration, ambiguous plan ownership, unreviewed amendments, or open-ended token-heavy refinement loops that are not auditable from the task graph.
 **Safe to remove:** Never.
 
@@ -107,7 +107,7 @@ Validated against the live plugin surface:
 ### INV-005: Every BUILD REM-FIX takes the whole blocking set
 
 **Covers:** Router `## 8. Post-Agent Validation`, `## 9. Remediation And Workflow Rules`, `references/remediation-and-research.md` `### Scope resolution`
-**Enforces:** A BUILD REM-FIX takes every validated CRITICAL and HIGH finding plus the non-severity gates in one wave (`scope:ALL_ISSUES`), with no scope question; MEDIUM and LOW findings go to `deferred_findings` (ADR 0003). Replay fixture `build-scope-gate.json`.
+**Enforces:** After current-revision impact normalization, a BUILD REM-FIX takes every validated CRITICAL and HIGH finding plus the non-severity gates in one wave (`scope:ALL_ISSUES`), with no scope question; remaining MEDIUM and LOW findings go to `deferred_findings` (ADR 0003). A low source label never exempts a verified acceptance, correctness or compatibility gap. Replay fixture `build-scope-gate.json`.
 **If removed:** HIGH issues wait on a scope question or are dropped by a critical-only fix, each severity class costs its own remediation cycle, and MEDIUM findings either block a phase or vanish.
 **Safe to remove:** Never.
 
@@ -115,6 +115,7 @@ Validated against the live plugin surface:
 
 **Covers:** Router `## 9. Remediation And Workflow Rules`, `## 11. Re-Review Loop`, `references/remediation-and-research.md`
 **Enforces:** `kind:remfix` counting, re-review task creation, and cycle limits all use the current `wf` scope; a re-review or re-hunt uses the recorded closure scope and the whole-phase package `results.git_base_sha..HEAD`; incomplete prior coverage restores the whole phase.
+Review attempts for the same deliverable share an owner ledger across PLAN, BUILD, amendments and PR fixes, including failed attempts. The router reserves final review capacity and records independent review and verification on the final substantive identity; changing entry points or resuming does not reset the allowance. Artifact validation checks the recorded budget and closure; admission and evidence reconciliation remain router responsibilities.
 **If removed:** Remediation loops can count unrelated tasks, overrun, or deadlock in shared task lists.
 **Safe to remove:** Never.
 
@@ -188,7 +189,7 @@ Validated against the live plugin surface:
 ### INV-019: Verification is independent of upstream approval
 
 **Covers:** Router `## 8. Post-Agent Validation`, verifier contract, BUILD chain
-**Enforces:** Reviewer approval, hunter CLEAN, or builder success are inputs to verification, not substitutes for independent scenario proof.
+**Enforces:** Reviewer approval, hunter CLEAN, or builder success are inputs to verification, not substitutes for independent scenario proof. A broad check may use a receipt only after the verifier opens its primary output and validates scope and unchanged source/configuration/dependency/environment identity; independent targeted checks remain required. Relevant changes or a rebase invalidate that receipt.
 **If removed:** The workflow can regress into self-certified completion where one agent's confidence is mistaken for verification.
 **Safe to remove:** Never.
 

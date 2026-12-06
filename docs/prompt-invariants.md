@@ -69,7 +69,7 @@ Validated against the live prompt surface:
 ### PINV-005: Verification-before-completion preserves fresh-evidence discipline
 
 **Covers:** `plugins/cc10x/skills/verification/SKILL.md`
-**Enforces:** No completion/fix/pass claim without fresh verification evidence from the current session.
+**Enforces:** No completion/fix/pass claim without verification evidence for the current tested identity. A complete broad-check receipt may be reused only after independently opening its primary output and validating unchanged source/configuration/dependency/environment identity; targeted behavior is still checked independently. Missing or mismatched evidence requires a fresh run, and receipts never replace TDD RED or required live proof.
 **Failure prevented:** False completion, stale-evidence claims, and “should pass” rationalization.
 **Wording drift that breaks it:** Softening “no completion claims” or allowing inferred success language.
 **Safe to weaken:** Never.
