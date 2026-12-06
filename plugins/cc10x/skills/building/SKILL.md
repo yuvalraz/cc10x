@@ -23,10 +23,7 @@ Read only what's needed:
 
 ## Test Process Discipline
 
-- **Always use run mode:** `CI=true npm test`, `npx vitest run` (NOT `npx vitest`), `CI=true npx jest` — watch mode never exits, so the agent hangs waiting for a prompt that never returns
-- **Timeout guard:** `timeout 60s npx vitest run` if uncertain about CI=true
-- **After TDD cycle:** `pgrep -f "vitest|jest" || echo "Clean"`. Kill if found — orphaned watchers hold ports and re-run stale code, producing false greens in later cycles.
-- **IDE vs CLI truth:** If CLI tests pass with exit 0, trust CLI over IDE/LSP errors (stale cache)
+Follow agent-common's Test Process Discipline for run mode, shared heavy-check admission, owned cleanup and broad-check receipts. A builder owns its RED/GREEN evidence; it never reuses another revision's RED.
 
 ## RED → GREEN → REFACTOR
 
@@ -122,7 +119,7 @@ Write minimal diffs. A bug fix doesn't need surrounding cleanup. A one-shot oper
 - You're adding error handling for a scenario that can't happen
 - You're introducing an abstraction with only one caller
 - You're changing code unrelated to the current phase
-- You're about to commit without running the full test suite
+- You're about to commit without fresh required checks (run them or validate the assigned owner's unchanged-identity receipt under agent-common)
 - You're considering deleting a test to make the build pass
 - You're adding a dependency not in the plan
 

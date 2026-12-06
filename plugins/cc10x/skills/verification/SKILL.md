@@ -10,7 +10,9 @@ user-invocable: false
 
 # Verification
 
-**Task completion is not goal achievement.** Verify that the phase achieved its goal, not that prior agents said it did. If you cannot independently reproduce a claimed success, return FAIL.
+**Task completion is not goal achievement.** Verify that the phase achieved its goal, not that prior agents said it did. Independently check the primary evidence and reproduce the targeted behavior; unresolved proof gaps cannot pass.
+
+Follow agent-common's Test Process Discipline: one owner runs each broad suite per unchanged tested identity. Open the receipt and raw output yourself, check scope, commit/dirty digest, config, dependencies and environment, then perform independent targeted checks of the risky behavior. A rebase or relevant change invalidates the receipt. Missing/mismatched evidence requires a fresh broad run; neither budgets nor receipt reuse weaken required checks or live proof.
 
 ## Reference Files
 
@@ -118,13 +120,13 @@ If you catch yourself in the left column before a PASS, do the right column firs
 | ---------------- | -------- |
 | "Should work now" / "looks good" / "seems fine" / "probably" | RUN the verification command. "Should" is not evidence. |
 | "I'm confident it works" | Confidence is not evidence. Exit code 0 is evidence. |
-| "Builder reported success" / "the agent said it passed" | Verify independently. Agents can be wrong or sycophantic. |
+| "Builder reported success" / "the agent said it passed" | Open primary evidence, validate its identity, and independently test the risky behavior. An agent verdict is not a receipt. |
 | "The tests cover this" | Name the specific test — or it isn't covered. |
 | "No regressions detected" | List what was tested — or nothing was. |
-| "Tests passed before" (another session) | Stale evidence. Re-run in THIS session. |
+| "Tests passed before" | Re-run unless the current workflow has a complete unchanged-identity receipt under agent-common. |
 | "It's just a typo fix" / "it's trivial" | Small changes break things too. Run the tests. |
 | "I'll verify after commit" / committing without fresh evidence | Verify BEFORE commit. A broken commit is harder to revert. |
 | "The build succeeded so it works" | Build success ≠ correct behavior. Run behavioral tests. |
-| "I don't need to run the full suite" | If your change touches shared code, you do. |
+| "I don't need to run the full suite" | Shared-code changes require the suite from its assigned owner on the current identity; every verifier still runs independent targeted checks. |
 | Satisfaction before seeing exit code 0 | Evidence first, satisfaction after. |
 | Weakening an assertion to make a test pass | That launders the failure. Fix the code, not the test. |

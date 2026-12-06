@@ -6,6 +6,7 @@ import json
 import os
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1036,6 +1037,24 @@ def check_build_remediation_loop(fixture: dict[str, Any]) -> None:
         follow_up == ["re-review", "re-verify"],
         "build-remediation-loop: wrong follow-up tasks",
     )
+    quality = fixture["loop_quality"]
+    for case in quality["finding_cases"]:
+        required = case["current"] and (
+            case["source_severity"] in ("CRITICAL", "HIGH")
+            or case["impact"] in ("acceptance", "correctness", "compatibility", "security")
+        )
+        require(strict_bool(case["required"], required), f"loop-quality: wrong finding disposition: {case['name']}")
+    for case in quality["budget_cases"]:
+        used = len(set(case["attempts"]))
+        reserve = 0 if case["final"] else case["reserve"]
+        admit = used + case["dispatch"] + reserve <= case["limit"]
+        require(strict_bool(case["admit"], admit), f"loop-quality: wrong budget admission: {case['name']}")
+    for case in quality["closure_cases"]:
+        if not case["prior_full_review"] or case["widened"]:
+            mode = "whole-pair"
+        else:
+            mode = "delta-pair" if case["substantive"] else "verifier"
+        require(case["mode"] == mode, f"loop-quality: wrong closure scope: {case['name']}")
 
 
 def check_debug_fixed(fixture: dict[str, Any]) -> None:
@@ -1900,6 +1919,77 @@ def read_events_jsonl(path: Path) -> list[dict[str, Any]]:
     return events
 
 
+def successfully_completed(artifact: dict, events: list) -> bool:
+    """Classify the current lifecycle, preserving resumes and user-ended failure."""
+    latest_records = []
+    for records in (artifact["status_history"], events):
+        latest = next((e for e in reversed(records) if e.get("agent") != "hook"), None)
+        if latest is not None:
+            latest_records.append(latest)
+    if len(latest_records) == 2:
+        # As in hooklib's finished-workflow check, comparable source timestamps decide.
+        try:
+            stamps = [datetime.fromisoformat(e["ts"].replace("Z", "+00:00")) for e in latest_records]
+            stamps = [stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc) for stamp in stamps]
+            if stamps[0] != stamps[1]:
+                latest_records = [latest_records[0 if stamps[0] > stamps[1] else 1]]
+        except (KeyError, AttributeError, TypeError, ValueError):
+            pass
+    # Ambiguous source order must not waive a successful completion's proof.
+    if any(e["event"] in {"memory_finalized", "workflow_completed"} for e in latest_records):
+        return True
+    if latest_records and all(e["event"] == "workflow_failed" for e in latest_records):
+        return False
+    status = artifact.get("phase_status")
+    return (artifact.get("phase_cursor") == "memory-finalize"
+            and isinstance(status, dict) and status.get("memory-finalize") == "completed")
+
+
+def validate_review_records(label: str, artifact: dict, events: list) -> None:
+    """Additive records: old artifacts retain their existing full-review path."""
+    results = artifact["results"]
+    budget = results.get("review_budget")
+    if budget is not None:
+        require(isinstance(budget, dict), f"{label}: review budget must be an object")
+        require(isinstance(budget.get("owner_workflow"), str) and bool(budget["owner_workflow"].strip()),
+                f"{label}: review budget needs an owner_workflow")
+        require(type(budget.get("limit")) is int and type(budget.get("reserved")) is int
+                and 0 <= budget["reserved"] <= budget["limit"] and budget["limit"] > 0,
+                f"{label}: invalid review budget limit/reserved")
+    dispatches = set()
+    for event in events:
+        if event["event"] == "review_dispatched":
+            details = event.get("details", {})
+            require(all(isinstance(details.get(k), str) and details[k].strip()
+                        for k in ("dispatch_id", "source_workflow", "revision")),
+                    f"{label}: review_dispatched needs identity and source workflow")
+            require(event.get("agent") in ("code-reviewer", "failure-hunter", "plan-gap-reviewer"),
+                    f"{label}: review_dispatched has an unknown agent")
+            dispatches.add(details["dispatch_id"])
+    if budget is not None and budget["owner_workflow"] == artifact["workflow_uuid"]:
+        legacy = [event for event in events if event["event"] == "result_persisted"
+                  and event.get("agent") in ("code-reviewer", "failure-hunter", "plan-gap-reviewer")
+                  and event.get("details", {}).get("dispatch_id") not in dispatches]
+        require(len(dispatches) + len(legacy) <= budget["limit"], f"{label}: review budget exceeded")
+    mode = results.get("remediation_review")
+    if mode is not None:
+        require(isinstance(mode, dict) and mode.get("mode") in ("whole-pair", "delta-pair", "verifier"),
+                f"{label}: invalid remediation review mode")
+        require(all(isinstance(mode.get(k), str) and mode[k].strip()
+                    for k in ("prior_identity", "current_identity", "delta", "reason")),
+                f"{label}: remediation review needs identity, delta and reason")
+    closure = results.get("review_closure")
+    if closure is not None:
+        require(isinstance(closure, dict) and all(isinstance(closure.get(k), str) and closure[k].strip()
+                for k in ("reviewed_identity", "current_identity", "scope")), f"{label}: review closure needs identity/scope")
+        require(all(type(closure.get(k)) is bool for k in ("independent_review", "independent_verification")),
+                f"{label}: review closure needs independent check status")
+        require(closure["reviewed_identity"] == closure["current_identity"], f"{label}: stale review closure")
+    if budget is not None and artifact["workflow_type"] == "BUILD" and successfully_completed(artifact, events):
+        require(closure is not None and closure["independent_review"] and closure["independent_verification"],
+                f"{label}: completed BUILD lacks independent final review closure")
+
+
 def validate_artifact_file(path: Path, artifact: Any) -> None:
     """Shape invariants for one real artifact plus its sibling `<stem>.events.jsonl` when present.
 
@@ -1916,6 +2006,7 @@ def validate_artifact_file(path: Path, artifact: Any) -> None:
     validate_end_state(path.name, artifact)
     sibling = path.with_name(path.stem + ".events.jsonl")
     events = read_events_jsonl(sibling) if sibling.is_file() else []
+    validate_review_records(path.name, artifact, events)
     in_history = count_memory_finalized(path.name, artifact)
     in_events = sum(1 for e in events if e["event"] == "memory_finalized")
     require(in_events <= 1, f"{path.name}: memory_finalized appears {in_events} times in events.jsonl")

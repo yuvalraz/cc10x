@@ -22,6 +22,9 @@ for a single LOW nit.
 
 ## Decision
 
+The original DEBUG severity rules below are retained as decision history; the
+amendment at the end supersedes them.
+
 - **Blocking set (D1).** Every validated CRITICAL and HIGH finding from
   `code-reviewer` and `failure-hunter`, the `integration-verifier`'s
   `### Critical Issues` (after post-verifier finding validation), plus a
@@ -81,3 +84,24 @@ for a single LOW nit.
 - A reviewer HIGH now makes the verdict `CHANGES_REQUESTED`, so it also stops the QA harness review before `qa-execute` (`qa-workflow.md` *Harness review*) and makes a REVIEW workflow offer REVIEW-to-BUILD. Both are accepted.
 - Replay fixture `build-scope-gate.json` now expects `create_remfix` with
   `ALL_ISSUES` and no pending gate; INV-005 is the whole-blocking-set rule.
+
+## Amendment: current-revision impact and optional polish
+
+Findings are verified against the current revision and normalized by impact
+before severity routing, including external and inline PR feedback. A verified
+correctness or compatibility defect is HIGH even if its source says LOW;
+security or data-loss impact is CRITICAL, and unmet acceptance requirements
+keep `SPEC_COMPLIANCE` non-PASS. The original label and the reason for its
+normalization are retained. A low source label cannot excuse a required fix.
+
+Optional polish is deferred in BUILD and DEBUG unless explicitly required by
+the user. DEBUG auto-fixes non-polish MEDIUM findings and writes optional polish
+at its normalized severity, plus remaining LOW findings, to `deferred_findings`.
+Every deferred entry appears under the `[DEBUG-RESET]` summary and in the
+completion message. This replaces the original LOW-only DEBUG record and
+prevents a MEDIUM polish suggestion from starting a required fix cycle.
+
+The existing one-wave decision also applies to external and inline fixes:
+required findings are grouped by defect class, with a bounded check of that
+invariant's sibling sites and callers. Repeated broken behavior is fixed once;
+unrelated cleanup remains outside the wave.

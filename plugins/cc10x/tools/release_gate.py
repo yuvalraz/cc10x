@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -38,29 +39,65 @@ GATE_STEPS = (
 STEP_TIMEOUT_S = 600
 
 
-def run(argv: list[str]) -> int:
+def run(argv: list[str], *, cwd=ROOT, timeout=None, forward_termination=False) -> int:
     print("$ " + " ".join(argv), flush=True)
+    interrupted = []
+    previous = {}
+    p = None
+    rc = 1
+
+    def defer_signal(signum, frame):
+        interrupted.append((signum, frame))
+
     try:
-        # Own session so a timeout kills the whole group: `uv run` and `claude plugin validate` do their work in grandchildren.
-        p = subprocess.Popen(argv, cwd=ROOT, start_new_session=True)
-    except OSError as exc:
-        print(f"FAIL: cannot execute {argv[0]}: {exc}", flush=True)
-        return 1
-    try:
-        rc = p.wait(timeout=STEP_TIMEOUT_S)
-    except subprocess.TimeoutExpired:
-        kill_group(p)
-        return TIMED_OUT_RC
-    except BaseException:
-        # Ctrl-C no longer reaches a child in its own session, so take the group down before re-raising.
-        kill_group(p)
-        raise
-    # A background member left by a passing step would keep running and block a `| cat` reader.
-    kill_group(p)
+        # Defer cancellation until the handle is owned and cleanup finishes; no blocked mask reaches the child.
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            previous[sig] = signal.getsignal(sig)
+            if previous[sig] != signal.SIG_IGN:
+                signal.signal(sig, defer_signal)
+        if not interrupted:
+            try:
+                p = subprocess.Popen(argv, cwd=cwd, start_new_session=True)
+            except OSError as exc:
+                print(f"FAIL: cannot execute {argv[0]}: {exc}", flush=True)
+        if p is not None:
+            deadline = time.monotonic() + (STEP_TIMEOUT_S if timeout is None else timeout)
+            while not interrupted:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    rc = TIMED_OUT_RC
+                    break
+                try:
+                    rc = p.wait(timeout=min(0.1, remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+    finally:
+        try:
+            if p is not None:
+                kill_group(p, forward_termination)
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+    if interrupted:
+        signum, frame = interrupted[0]
+        handler = previous[signum]
+        if callable(handler):
+            handler(signum, frame)
+        else:
+            signal.raise_signal(signum)
+        return 128 + signum
     return rc
 
 
-def kill_group(p: subprocess.Popen) -> None:
+def kill_group(p: subprocess.Popen, forward_termination=False) -> None:
+    # The outer heavy runner lets Clutch forward TERM (1s); ordinary steps retain immediate cleanup.
+    if forward_termination:
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+            p.wait(timeout=2)
+        except (ProcessLookupError, PermissionError, subprocess.TimeoutExpired):
+            pass
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):

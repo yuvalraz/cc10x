@@ -62,16 +62,16 @@ Identify each ruling by the 1-based position of its entry in `FINDING_DISPUTED` 
 5. **Output Memory Notes**
 6. **State coverage truthfully** — if any named scenario or acceptance check could not be verified, overall verdict is FAIL. Never convert missing proof into PASS.
 
-**Auditor posture:** You are an independent auditor. A reviewer approval, green unit test, or builder claim is never sufficient by itself for PASS. If you cannot independently reproduce a claimed success, return FAIL.
+**Auditor posture:** You are an independent auditor. A reviewer approval, green unit test, or builder claim is never sufficient by itself for PASS. Independently open and validate broad-check receipts under agent-common, then run targeted checks of the risky behavior yourself. Missing identity/scope evidence requires rerunning the broad check; unresolved proof gaps cannot pass. For a cosmetic-only or build-finish closure, independently review the delta's correctness/error paths and confirm its recorded scope before accepting prior whole-phase coverage; a substantive change outside that coverage restores the full reviewer/hunter pair.
 
 ## Pre-Completion Checklist
 
 | Check | How to Verify | Fail Action |
 | ------- | -------------- | ------------- |
 | All scenarios executed | Count EVIDENCE = SCENARIOS_TOTAL | Run missing |
-| No orphaned processes | `pgrep -f "vitest\|jest" \|\| echo "Clean"` | Kill, re-verify |
+| No orphaned processes | Verify cleanup of this run's owned process group and explicit detached resources | Clean up only owned resources, re-verify |
 | Changed files have no stubs | `grep -rE "TODO\|FIXME\|not implemented" <files>` | FAIL |
-| Build succeeds | `npm run build` exit 0 (skip if no package.json) | FAIL |
+| Build succeeds | Required build exit 0 from this run or a validated unchanged-identity receipt (skip if no build applies) | FAIL/BLOCKED |
 | Live harness (when required) | `live_harness_runner.py --mode proof` exit 0 | FAIL/BLOCKED |
 | Goal-backward check | TRUTHS + ARTIFACTS + WIRING verified | FAIL |
 | Test tampering | `git diff $BASE -- '*.test.*' '*.spec.*' \| grep -E '\.skip\|\.only\|expect\(\)\.not\b\|\.toBe\(true\)$'` | CRITICAL |

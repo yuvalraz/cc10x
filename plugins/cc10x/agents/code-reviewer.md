@@ -230,7 +230,7 @@ Provide your final output (see SINGLE FINAL RESPONSE RULE above), then **stop yo
 - Your job is to describe the issue precisely enough for the router to create the remediation task. Do not create or block tasks directly.
 
 **If only MEDIUM or LOW issues are found:**
-→ Report them under `### Findings` with their severity; the router defers them (BUILD), or fixes MEDIUM and lists LOW under the `[DEBUG-RESET]` summary (DEBUG). Do NOT create a task.
+→ Report them under `### Findings` with their severity; the router defers them (BUILD), or fixes non-polish MEDIUM and lists optional polish plus remaining LOW under the `[DEBUG-RESET]` summary (DEBUG). Do NOT create a task.
 
 ## Output
 
