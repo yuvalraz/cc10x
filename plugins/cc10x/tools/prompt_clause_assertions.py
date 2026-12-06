@@ -5951,6 +5951,15 @@ ASSERTIONS = [
         "deferred leftovers are filed as one follow-up ticket, not one per finding",
     ),
     A(
+        "loop quality: amendment dispatch shares the budget but not the fresh-pass cap",
+        SKILLS / "cc10x-router" / "SKILL.md",
+        lambda text: any(line.startswith('| `plan-review-amendment`')
+                         and 'bounded by the shared review budget' in line
+                         and 'does not count against the fresh-pass cap' in line
+                         and 'uncapped' not in line for line in text.splitlines()),
+        "the canonical dispatch table must agree with the bounded amendment role and task template",
+    ),
+    A(
         "loop quality: DEBUG defers optional polish and surfaces it at finalization",
         ROUTER_REFS / "debug-workflow.md",
         contains_all("Optional polish is deferred in DEBUG", "non-polish MEDIUM", "severity", "completion message"),

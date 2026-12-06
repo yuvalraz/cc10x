@@ -172,6 +172,73 @@ class HeavyCheckTest(unittest.TestCase):
             except ProcessLookupError:
                 pass
 
+    def test_cancellation_owns_child_during_startup_and_cleanup(self):
+        for caller in ('heavy', 'gate'):
+            for window in ('startup', 'cleanup'):
+                for signum in (15, 2, 1):
+                    with self.subTest(caller=caller, window=window, signum=signum):
+                        marker = self.root / ('%s-%s-%s.pid' % (caller, window, signum))
+                        sleeper = "import os,time; from pathlib import Path; Path(%r).write_text(str(os.getpid())); time.sleep(30)" % str(marker)
+                        driver = '''import os, signal, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, %r)
+import release_gate as gate
+import heavy_check as heavy
+signals = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+before = [signal.getsignal(sig) for sig in signals]
+real_popen, real_cleanup = subprocess.Popen, gate.kill_group
+def spawn(*args, **kwargs):
+    child = real_popen(*args, **kwargs, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 3
+    while not Path(%r).exists() and time.monotonic() < deadline:
+        time.sleep(.01)
+    if %r == 'startup':
+        os.kill(os.getpid(), %d)
+    return child
+def cleanup(*args, **kwargs):
+    if %r == 'cleanup':
+        os.kill(os.getpid(), %d)
+    return real_cleanup(*args, **kwargs)
+subprocess.Popen, gate.kill_group = spawn, cleanup
+gate.STEP_TIMEOUT_S = .1
+command = [sys.executable, '-c', %r]
+gate.GATE_STEPS = (('owned', command),)
+try:
+    code = heavy.main(['--slots', '1', '--timeout', '.1', '--', *command]) if %r == 'heavy' else gate.main([])
+except SystemExit as exc:
+    code = exc.code
+except KeyboardInterrupt:
+    code = 130
+finally:
+    print('HANDLERS_RESTORED=' + str(before == [signal.getsignal(sig) for sig in signals]), flush=True)
+sys.exit(code)
+''' % (str(RUNNER.parent), str(marker), window, signum, window, signum, sleeper, caller)
+                        child = subprocess.Popen([sys.executable, '-c', driver], env=self.env,
+                                                 cwd=self.root, stdout=subprocess.PIPE,
+                                                 stderr=subprocess.PIPE, text=True)
+                        self.children.append(child)
+                        pid = None
+                        try:
+                            out, err = child.communicate(timeout=8)
+                            self.assertTrue(marker.exists(), out + err)
+                            pid = int(marker.read_text())
+                            self.assertEqual(child.returncode, 128 + signum, out + err)
+                            self.assertIn('HANDLERS_RESTORED=True', out)
+                            try:
+                                os.kill(pid, 0)
+                            except ProcessLookupError:
+                                pass
+                            else:
+                                self.fail('startup/cleanup cancellation left the owned child alive')
+                        finally:
+                            if pid is None and marker.exists():
+                                pid = int(marker.read_text())
+                            if pid is not None:
+                                try:
+                                    os.kill(pid, 9)
+                                except ProcessLookupError:
+                                    pass
+
 
 if __name__ == "__main__":
     unittest.main()

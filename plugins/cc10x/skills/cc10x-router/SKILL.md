@@ -332,7 +332,7 @@ Only create child tasks after the workflow artifact exists and the read-back pas
 | `build-verify`, `debug-verify`, `re-verify` | `cc10x:integration-verifier` |
 | `plan-create`, `re-plan` | `cc10x:planner` |
 | `plan-review-gap-1`, `plan-review-gap-2` | `cc10x:plan-gap-reviewer` (**`REVIEW_MODE: fresh`** — never sees the prior findings; each pass counts against the maximum of 2) |
-| `plan-review-amendment` | `cc10x:plan-gap-reviewer` (**`REVIEW_MODE: amendment`** — diff-scoped, uncapped, does not count against the fresh-pass cap; returns no closure) |
+| `plan-review-amendment` | `cc10x:plan-gap-reviewer` (**`REVIEW_MODE: amendment`** — diff-scoped, bounded by the shared review budget, does not count against the fresh-pass cap; returns no closure) |
 | `qa-research` | `cc10x:qa-researcher` |
 | `qa-plan` | `cc10x:planner` (with `cc10x:qa-strategy` in SKILL_HINTS) |
 | `qa-plan-review` | `cc10x:plan-gap-reviewer` (coverage lens = a scaffold Read of `skills/qa-strategy/SKILL.md`; the reviewer loads no skills and has no Skill tool, so the discipline is named as a file to Read, never a SKILL_HINTS entry) |
