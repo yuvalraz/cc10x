@@ -27,6 +27,8 @@
 
 ## Install
 
+**Codex:** this branded fork also ships an opt-in native Codex port with shared skills and specialist prompts, lifecycle hooks, and separate session state. See [native Codex installation and capability limits](plugins/cc10x/codex/README.md). The Claude setup below remains unchanged.
+
 cc10x needs **Python 3.9 or newer** on `PATH` (3.13 is the version the test suite runs on): every hook except the preflight is a `python3` script. A SessionStart preflight tells the agent when `python3` is missing or too old.
 
 **Step 1 — Add the marketplace** (once per machine):

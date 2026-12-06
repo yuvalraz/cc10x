@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import time
 from datetime import datetime, timezone
@@ -14,6 +15,16 @@ from typing import Any
 STATE_VERSION = "v11"
 
 _input_cwd: str | None = None
+
+
+def regular_file(path: Path, *, allow_missing: bool = False) -> bool:
+    """A plain file, never a symlink, directory, device or blocking FIFO."""
+    try:
+        return stat.S_ISREG(path.lstat().st_mode)
+    except FileNotFoundError:
+        return allow_missing
+    except OSError:
+        return False
 
 
 def project_dir() -> Path:
@@ -78,6 +89,37 @@ def _is_project_checkout(root: Path, project: Path) -> bool:
     return common is not None and common == _git_common_dir(project)
 
 
+def configured_native_state_root(project: Path) -> Path | None:
+    """An explicit Codex session root, or None for unchanged Claude behavior.
+
+    Never fall back to the shared root after an invalid override. Resolving
+    symlinks must not redirect a native session into another checkout/session.
+    """
+    value = os.environ.get("CC10X_STATE_ROOT")
+    if value is None:
+        return None
+    root = Path(value)
+    expected_parent = project.resolve() / ".cc10x" / "codex"
+    if (
+        not root.is_absolute()
+        or not re.fullmatch(r"[0-9a-f]{64}", root.name)
+        or root.parent.resolve() != expected_parent
+        or root.resolve() != expected_parent / root.name
+    ):
+        raise ValueError("CC10X_STATE_ROOT must be the checkout's .cc10x/codex/<session-sha256> without symlink redirects")
+    root = root.resolve()
+    for name in ("workflows", "state", "stop-state.json", "precompact-state.json", "cc10x-hook-events.log"):
+        if (root / name).resolve() != root / name:
+            raise ValueError("CC10X_STATE_ROOT contains a symlink redirect: " + name)
+        path = root / name
+        if name in ("workflows", "state"):
+            if path.exists() and not path.is_dir():
+                raise ValueError("CC10X_STATE_ROOT requires a directory: " + name)
+        elif not regular_file(path, allow_missing=True):
+            raise ValueError("CC10X_STATE_ROOT requires a regular file: " + name)
+    return root
+
+
 def state_root() -> Path:
     """The project's .cc10x dir. Never creates it — guards must not litter
     state dirs into repos that never opted into CC10x.
@@ -88,6 +130,9 @@ def state_root() -> Path:
     into a worktree), then CLAUDE_PROJECT_DIR/.cc10x, then
     project_dir()/.cc10x. No other walk-up: a nested repository's or a parent
     directory's stray .cc10x is never selected."""
+    native = configured_native_state_root(project_dir())
+    if native is not None:
+        return native
     if _input_cwd:
         root = git_checkout_root(Path(_input_cwd))
         if (
@@ -164,6 +209,10 @@ def resolve_hook_mode(
 def _read_mode_layer(path: Path) -> Any:
     if not path.exists():
         return _MODE_MISSING
+    # Native delete checks load mode in-process, outside the shared-command
+    # timeout. Refuse FIFOs/devices/directories (and symlinks) before opening.
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path):
+        return _MODE_CORRUPT
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -220,7 +269,9 @@ def _report_mode_problem(problem: dict[str, str]) -> None:
         fingerprint = "|".join([stamp, *(f"{k}={v}" for k, v in sorted(problem.items()))])
         digest = hashlib.sha1(fingerprint.encode("utf-8", "replace")).hexdigest()[:16]
         marker = state_root() / "state" / f"{_MODE_MARKER_PREFIX}{digest}"
-        if marker.exists():
+        if "CC10X_STATE_ROOT" in os.environ and marker.is_symlink():
+            marker = None
+        if marker is not None and marker.exists():
             return
     except OSError:
         pass
@@ -330,6 +381,8 @@ def _events_log_last(artifact_path: Path) -> tuple[bool, datetime | None] | None
     are skipped so the hooks' own bookkeeping after finalization does not hide
     it."""
     log = artifact_path.with_name(f"{artifact_path.stem}.events.jsonl")
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(log):
+        return None
     try:
         with log.open("rb") as fh:
             size = fh.seek(0, 2)
@@ -394,6 +447,7 @@ def _artifacts_newest_first() -> list[Path]:
         (mtime, p)
         for p in workflows_dir().glob("*.json")
         if safe_workflow_id(p.stem) is not None
+        and ("CC10X_STATE_ROOT" not in os.environ or regular_file(p))
         and (mtime := mtime_or_none(p)) is not None
     ]
     return [path for _, path in sorted(stamped, reverse=True)]
@@ -428,6 +482,8 @@ def _load_artifact(path: Path) -> tuple[dict[str, Any], str | None]:
     """The artifact object, or `{}` plus the error class. JSON that is not an
     object (`[]`, `5`, `null`) is unreadable, never a payload: every consumer
     calls `.get` on what it gets back."""
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path):
+        return {}, "NotRegularFile"
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -437,7 +493,8 @@ def _load_artifact(path: Path) -> tuple[dict[str, Any], str | None]:
     return payload, None
 
 
-def _read_artifact(path: Path | None) -> tuple[dict[str, Any], Path | None, str | None]:
+def read_workflow_artifact(path: Path | None) -> tuple[dict[str, Any], Path | None, str | None]:
+    """Read the exact artifact path selected by the caller, without fallback."""
     if path is None:
         return {}, None, None
     payload, error = _load_artifact(path)
@@ -445,7 +502,7 @@ def _read_artifact(path: Path | None) -> tuple[dict[str, Any], Path | None, str 
 
 
 def read_latest_workflow_state() -> tuple[dict[str, Any], Path | None, str | None]:
-    return _read_artifact(latest_workflow_file())
+    return read_workflow_artifact(latest_workflow_file())
 
 
 def read_live_workflow_state() -> tuple[dict[str, Any], Path | None, str | None]:
@@ -456,7 +513,7 @@ def read_live_workflow_state() -> tuple[dict[str, Any], Path | None, str | None]
     if live is not None:
         for path, error in unreadable:
             log_unreadable_artifact(path, error)
-        return _read_artifact(live)
+        return read_workflow_artifact(live)
     if unreadable:
         path, error = unreadable[0]
         return {}, path, error
@@ -479,6 +536,8 @@ def workflow_artifact_path(workflow_id: str | None) -> Path | None:
     if not workflow_id:
         return None
     path = workflows_dir() / f"{workflow_id}.json"
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path):
+        return None
     if not path.exists():
         return None
     return path
@@ -489,6 +548,8 @@ def workflow_event_log_path(workflow_id: str | None) -> Path | None:
     if not workflow_id:
         return None
     path = workflows_dir() / f"{workflow_id}.events.jsonl"
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path):
+        return None
     if not path.exists():
         return None
     return path
@@ -497,7 +558,7 @@ def workflow_event_log_path(workflow_id: str | None) -> Path | None:
 def read_workflow_state(
     workflow_id: str | None,
 ) -> tuple[dict[str, Any], Path | None, str | None]:
-    return _read_artifact(workflow_artifact_path(workflow_id))
+    return read_workflow_artifact(workflow_artifact_path(workflow_id))
 
 
 def log_dropped_workflow_event(source: str, workflow_id: Any, reason: str) -> None:
@@ -530,6 +591,8 @@ def workflow_event_log_append(workflow_id: str | None, event: dict[str, Any]) ->
     if not workflow_id:
         return False
     path = workflows_dir() / f"{workflow_id}.events.jsonl"
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(path, allow_missing=True):
+        return False
     try:
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(event, ensure_ascii=True) + "\n")
@@ -557,6 +620,8 @@ def workflow_event_log_exists(payload: dict[str, Any], artifact_path: Path) -> b
     if not workflow_uuid:
         workflow_uuid = artifact_path.stem
     event_log = workflows_dir() / f"{workflow_uuid}.events.jsonl"
+    if "CC10X_STATE_ROOT" in os.environ and not regular_file(event_log):
+        return False
     return event_log.exists()
 
 

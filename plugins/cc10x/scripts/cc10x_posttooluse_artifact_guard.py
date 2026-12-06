@@ -14,6 +14,7 @@ Scope discipline (prevents the stale-artifact footgun):
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,6 +26,7 @@ from cc10x_hooklib import (
     log_event,
     now_iso,
     read_latest_workflow_state,
+    read_workflow_artifact,
     read_workflow_state,
     workflow_artifact_is_fresh,
     workflow_event_log_append,
@@ -134,7 +136,11 @@ def main() -> int:
     path = Path(file_path)
     target_is_artifact = is_workflow_artifact(path)
 
-    if target_is_artifact:
+    if target_is_artifact and "CC10X_STATE_ROOT" in os.environ:
+        # Native patches enumerate explicit targets, including malformed names.
+        # Never inspect an unrelated newest artifact to resolve this target.
+        payload, artifact_path, parse_error = read_workflow_artifact(path)
+    elif target_is_artifact:
         # Validate exactly the artifact that was just written.
         payload, artifact_path, parse_error = read_workflow_state(path.stem)
         if artifact_path is None:
@@ -181,7 +187,7 @@ def main() -> int:
         # The router instructs the model to append events, but under context
         # pressure the model may skip it. This hook ensures every artifact
         # write gets a matching event log entry.
-        if target_is_artifact and payload:
+        if target_is_artifact and payload and not data.get("cc10x_codex_audit_only"):
             wf_id = payload.get("workflow_uuid") or payload.get("workflow_id")
             if wf_id:
                 appended = workflow_event_log_append(

@@ -47,6 +47,10 @@ def project_dir() -> Path:
 
 def state_root() -> Path:
     path = project_dir() / ".cc10x"
+    if "CC10X_STATE_ROOT" in os.environ:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from cc10x_hooklib import configured_native_state_root
+        path = configured_native_state_root(project_dir())
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -121,6 +125,9 @@ def main() -> int:
         return 3
 
     out = state_root() / f"phase-{args.phase}-brief.md"
+    if "CC10X_STATE_ROOT" in os.environ and out.is_symlink():
+        print(f"refusing native state symlink: {out}", file=sys.stderr)
+        return 2
     try:
         out.write_text(brief, encoding="utf-8")
     except OSError as exc:
