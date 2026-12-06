@@ -1,6 +1,6 @@
 # CC10x Router Behavioral Invariant Registry
 
-> **Status note:** Aligned to the `v12.11.0` product line as released on 2026-12-03 (v12.11.0; the release before it was v12.10.0), against `plugins/cc10x/skills/cc10x-router/SKILL.md`, `plugins/cc10x/skills/cc10x-router/references/*.md` and `plugins/cc10x/hooks/hooks.json`. Release history lives in `CHANGELOG.md`. Invariants for the QA route, ORIENT and the seam gate are registered below.
+> **Status note:** Aligned to the `v12.11.1` product line as released on 2026-12-06 (v12.11.1; the release before it was v12.11.0), against `plugins/cc10x/skills/cc10x-router/SKILL.md`, `plugins/cc10x/skills/cc10x-router/references/*.md` and `plugins/cc10x/hooks/hooks.json`. Release history lives in `CHANGELOG.md`. Invariants for the QA route, ORIENT and the seam gate are registered below.
 
 ## Purpose
 
@@ -114,7 +114,7 @@ Validated against the live plugin surface:
 ### INV-006: Remediation loops are workflow-scoped and bounded
 
 **Covers:** Router `## 9. Remediation And Workflow Rules`, `## 11. Re-Review Loop`, `references/remediation-and-research.md`
-**Enforces:** `kind:remfix` counting, re-review task creation, and cycle limits all use the current `wf` scope; a re-review or re-hunt after a REM-FIX audits the whole phase diff `results.git_base_sha..HEAD`.
+**Enforces:** `kind:remfix` counting, re-review task creation, and cycle limits all use the current `wf` scope; a re-review or re-hunt uses the recorded closure scope and the whole-phase package `results.git_base_sha..HEAD`; incomplete prior coverage restores the whole phase.
 **If removed:** Remediation loops can count unrelated tasks, overrun, or deadlock in shared task lists.
 **Safe to remove:** Never.
 

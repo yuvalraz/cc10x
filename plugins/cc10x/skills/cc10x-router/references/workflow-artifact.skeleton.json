@@ -59,6 +59,9 @@
   "phase_status": {},
   "deferred_findings": [],
   "results": {
+    "review_budget": null,
+    "review_closure": null,
+    "remediation_review": null,
     "git_preflight": null,
     "baseline": null,
     "git_base_sha": null,

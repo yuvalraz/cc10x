@@ -21,7 +21,19 @@
   Fail-closed gates &nbsp;·&nbsp; survives compaction &nbsp;·&nbsp; dispatch-by-reference &nbsp;·&nbsp; test honesty gates &nbsp;·&nbsp; anti-anchored review
 </p>
 
-**Current version:** 12.11.0
+**Current version:** 12.11.1
+
+Heavy test/build commands share a local two-slot limit across Claude and Codex:
+
+```sh
+python3 plugins/cc10x/tools/heavy_check.py --timeout 600 -- python3 plugins/cc10x/tools/release_gate.py
+```
+
+Run this from the checkout being tested, using the installed plugin's absolute path when needed. `--wait` bounds admission separately (default 600 seconds); exit 75 means the command never started, 124 means execution timed out, and command failures retain their exit status. `CC10X_HEAVY_SLOTS` changes capacity when idle; all active callers must agree. Locks live in private `/tmp/cc10x-heavy-<uid>` across plugin versions. Wrap the outer command once, keep lightweight checks parallel, and explicitly tear down commands that detach into their own sessions. This is cooperative admission, not a shell hook or daemon.
+
+With native Clutch feedback, the supported order is `heavy_check.py -- python3 <clutch-plugin>/scripts/codex.py run -- <test-command>`. This keeps admission failures outside test feedback and permits bounded cancellation of Clutch and release_gate children. Do not put Clutch outside heavy_check or nest heavy_check wrappers; arbitrary detached supervisors are outside this guarantee.
+
+Reviews keep independent correctness and failure checks. Current-revision defects are fixed as one related wave, optional polish stays optional, and the review budget reserves final substantive coverage. Broad-check receipts can avoid duplicate suites only while source/config/dependency/environment identity is unchanged; reviewers still run independent targeted checks.
 
 ---
 
@@ -871,10 +883,11 @@ If you need to understand or evolve the harness, start there after reading `cc10
 ## Version History
 
 <details>
-<summary><strong>Release history (v5.3 → v12.11.0)</strong></summary>
+<summary><strong>Release history (v5.3 → v12.11.1)</strong></summary>
 
 | Version | Highlights |
 | --------- | ------------ |
+| **v12.11.1** | Current-revision finding triage, shared bounded review budget with final coverage, independent scoped closure, reusable check receipts and a shared POSIX heavy-check runner for Claude/Codex. |
 | **v12.11.0** | Prototype fidelity: one reference file holds the prototype-to-build UI method (measure, state matrix, gap table, verify gate), with pointers in six skills that fire only when a UI prototype is in scope. Also the Agentic Savings working rules, reviewers on Sonnet, an optional live build board, and the loop pane and enforcing guards removed. See the CHANGELOG entry. |
 | **v12.10.0** | Remediation release: agent-common is now delivered to 13 agents, Python 3.9 floor with a preflight hook, rewritten git guard, router consistency fixes, docs reset. See the CHANGELOG entry. |
 | **v12.9.1** | Instruction-layer harmony: the install template in this README is byte-identical to the repo's own CLAUDE.md routing block. |
@@ -990,5 +1003,5 @@ MIT License
 ---
 
 <p align="center">
-  <strong>cc10x v12.11.0</strong>
+  <strong>cc10x v12.11.1</strong>
 </p>

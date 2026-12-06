@@ -50,6 +50,8 @@ Top-down (spec → architecture → module → function → line) for first pass
 | MEDIUM | Suboptimal but functional |
 | LOW | Code smell, style |
 
+**Impact before labels (both modes):** verify each finding on the current revision, then normalize its severity using the table above before routing. A demonstrated correctness or compatibility break is HIGH (or CRITICAL for security/data loss), even when the source calls it LOW; preserve the original label and explain the correction. An unmet explicit acceptance requirement is a spec mismatch and keeps `SPEC_COMPLIANCE` non-PASS regardless of severity. Mere optional polish stays MEDIUM/LOW and cannot create mandatory remediation without an explicit user requirement. Shared convention is evidence of intent, never proof a defect is safe. These are the existing severity/spec gates, not a second verdict system.
+
 ### Confidence Scoring
 
 | Confidence | Meaning |
@@ -144,9 +146,9 @@ Discipline for acting on external/human review feedback (pasted PR comments, rev
 ### The 6-Step Loop
 
 1. **Read all feedback** before responding to any item
-2. **Categorize** each item: CRITICAL (must fix), IMPORTANT (should fix), MINOR (optional), REJECT (with reason) — triage labels for received feedback, not the review severities above
-3. **Verify before agreeing** — don't blindly accept. Check if the feedback is correct against the code.
-4. **Fix accepted items** — CRITICAL first, then IMPORTANT
+2. **Verify on the current revision** — map each cited hunk to current code, and record confirmed, already fixed, disproved (with evidence), or unverified. Unverified safety/acceptance gaps remain open.
+3. **Classify by impact** using the same CRITICAL/HIGH/MEDIUM/LOW and `SPEC_COMPLIANCE` rules above; record optional polish separately from required fixes.
+4. **Make one fix wave** for the required findings, grouped by shared defect/invariant and relevant callers/adapters. Apply the existing `SIBLING_SITES` record (`site`, `status: fixed|checked-unchanged`, `reason`) to external and inline fixes too. Bound the sweep to that invariant; do not convert it into repository-wide cleanup. Run covering tests and preserve current-revision evidence.
 5. **Push back on rejected items** — with evidence, not opinion
 6. **Report** — what was fixed, what was rejected and why
 
@@ -161,17 +163,17 @@ Before implementing a suggestion, check:
 
 ### YAGNI-Grep Before Implementing
 
-Before implementing a suggestion, grep the codebase for the pattern the reviewer claims is wrong. If the pattern is project convention (appears in many places, is in patterns.md), push back. If it's genuinely isolated, fix it.
+Before implementing a suggestion, grep the relevant callers/adapters for the alleged defect class. Reuse project conventions when they meet the contract; repeated broken behavior requires one shared fix, not dismissal because it is common.
 
 ### When To Push Back
 
 | Situation | Response |
 | ----------- | ---------- |
 | Reviewer misunderstood the code | Explain with file:line evidence |
-| Suggestion contradicts project convention | Cite the convention, push back |
+| Suggestion contradicts project convention without showing a defect | Cite the convention, push back |
 | Suggestion adds unnecessary complexity | YAGNI — state why the simpler approach is better |
 | Suggestion is correct but out of scope | Acknowledge, defer to a follow-up |
-| Suggestion is a style preference | Acknowledge, apply only if it matches project conventions |
+| Suggestion is a style preference | Defer optional polish unless the user explicitly requires it |
 
 ### Known misbehaviors (external review surfaces)
 
@@ -184,7 +186,7 @@ Feedback arrives through `gh` or pasted text; both misbehave in known ways. Symp
 | "API rate limit exceeded" | `gh api rate_limit --jq .rate` | Wait until the reset time once, or ask the user to fetch; never tight-loop retries |
 | Pasted line numbers no longer match (rebased/squashed diff) | Compare the comment's referenced hunk against the current file | Map by content, not line number; if ambiguous, ask the reviewer — never guess which line was meant |
 
-When the user explicitly requests repeated review cycles, name the iteration cap before the first cycle; at the cap, stop and report, resolving each remaining finding by fixing it or rebutting it with stated grounds. A single requested review starts no score loop.
+For PR-fix work, use the router's existing review budget and Re-Review Loop (`cc10x-router/references/remediation-and-research.md`), including final-revision coverage and independent closure. A new receiving-review entry point does not reset the same PR's budget. When the user explicitly requests repeated review cycles, name the cap before starting; at the cap, preserve unresolved gaps and ask under the circuit breaker. Never finish with unreviewed substantive changes, or demand optional polish to obtain a clean score. A single requested review starts no score loop.
 
 ### Precedence
 

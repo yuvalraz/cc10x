@@ -1,5 +1,7 @@
 ### BUILD preparation
 
+Assign broad-check ownership under agent-common's Test Process Discipline before baseline/build/verification commands. The baseline and changed revision have different identities and need their own evidence; downstream reviewers validate the current receipt and run independent targeted checks instead of duplicating the unchanged broad suite. All heavy commands use the shared runner once at the outer boundary.
+
 **Target repo (`CC10X_REPO_DIR`) — resolve before everything below.** By default every git command, dependency install, and test run in this workflow operates on the **process cwd**. To drive a build against a repo that is NOT the session cwd (a sibling repo, one package in a multi-repo checkout, or a repo reached from a parent dir), set `CC10X_REPO_DIR` to that repo's absolute path; then for the REST of this workflow:
 
 - prefix every git command with it — `git -C "$CC10X_REPO_DIR" <cmd>` — covering the `0a` pre-flight, the `11a` per-phase BASE, the final-review `merge-base`, and the finishing checkout/pull/merge/branch/worktree ops;
@@ -205,6 +207,8 @@ MEDIUM and LOW findings do not block a BUILD phase exit, and they must not silen
 If doc-syncer returns `STATUS: SKIPPED` (i.e., `IMPACT_LEVEL: none`), the router treats it as a passing state — equivalent to `COMPLETE` for workflow-advance purposes. The router must not block Memory Update when the SKIPPED contract is present and `SKIP_REASON` is non-empty. Advance to Memory Update immediately.
 
 ### Final whole-branch review (optional, before BUILD-DONE)
+
+Optional here means additional cross-phase coverage, not permission to finish with an unreviewed substantive delta. The circuit breaker's required final-revision coverage and reserved capacity apply even when this extra whole-branch pass is skipped. Normalize every finding by current-revision impact before the severity routing below.
 
 cc10x gates EACH phase against its own per-phase BASE, but it never re-reviews the accumulated branch. That leaves a blind spot: a cross-phase design regression — e.g. phase 6 misusing a seam that phase 2 introduced — sits outside every per-phase scope and slips all the per-phase gates. This optional pass closes that gap. It runs AFTER the final phase's `integration-verifier` returns `PASS` and BEFORE the BUILD-DONE finishing menu.
 

@@ -65,6 +65,55 @@ def test_replay_check_reads_the_overridden_root(tmp_path):
     assert "plan-direct.json" in bad.stdout + bad.stderr
 
 
+@pytest.mark.parametrize("group,key,value", [
+    ("finding_cases", "required", False),
+    ("budget_cases", "admit", False),
+    ("closure_cases", "mode", "whole-pair"),
+])
+def test_loop_quality_replay_rejects_wrong_decision(tmp_path, group, key, value):
+    root = make_tree(tmp_path)
+    path = root / "plugins/cc10x/tests/fixtures/build-remediation-loop.json"
+    fixture = json.loads(path.read_text())
+    fixture["loop_quality"][group][0][key] = value
+    path.write_text(json.dumps(fixture))
+    result = run_tool("workflow_replay_check.py", root)
+    assert result.returncode != 0, "loop-quality replay accepted an incorrect routing decision"
+    assert "loop-quality" in result.stderr + result.stdout
+
+
+@pytest.mark.parametrize("record", [
+    {"review_budget": {"owner_workflow": "wf-ledger", "limit": 5, "reserved": -1}},
+    {"review_budget": {"owner_workflow": "wf-ledger", "limit": True, "reserved": 0}},
+    {"remediation_review": {"mode": "skip", "prior_identity": "a", "current_identity": "b", "delta": "a..b", "reason": "small"}},
+    {"review_closure": {"reviewed_identity": "old", "current_identity": "new", "scope": "phase", "independent_review": True, "independent_verification": True}},
+])
+def test_artifact_rejects_invalid_review_records(tmp_path, record):
+    fixture = json.loads((REPO / "plugins/cc10x/tests/fixtures/build-remediation-loop.json").read_text())
+    artifact = fixture["starting_artifact"]
+    artifact["results"].update(record)
+    path = tmp_path / "wf-ledger.json"
+    path.write_text(json.dumps(artifact))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    assert result.returncode != 0, "invalid review records were accepted"
+    assert "review" in result.stderr
+
+
+@pytest.mark.parametrize("count,duplicate_result,expected", [(5, False, 0), (6, False, 1), (5, True, 0)])
+def test_review_ledger_counts_attempts_once(tmp_path, count, duplicate_result, expected):
+    artifact = json.loads((REPO / "plugins/cc10x/tests/fixtures/build-remediation-loop.json").read_text())["starting_artifact"]
+    artifact["results"]["review_budget"] = {"owner_workflow": artifact["workflow_uuid"], "limit": 5, "reserved": 2}
+    path = tmp_path / "wf-ledger.json"
+    path.write_text(json.dumps(artifact))
+    events = [{"event": "review_dispatched", "agent": "code-reviewer",
+               "details": {"dispatch_id": str(n), "source_workflow": artifact["workflow_uuid"], "revision": "current"}}
+              for n in range(count)]
+    if duplicate_result:
+        events.append({"event": "result_persisted", "agent": "code-reviewer", "details": {"dispatch_id": "0"}})
+    path.with_suffix('.events.jsonl').write_text('\n'.join(json.dumps(event) for event in events))
+    result = run_tool("workflow_replay_check.py", None, "--artifact", str(path))
+    assert result.returncode == expected, result.stdout + result.stderr
+
+
 def test_clause_assertions_read_the_overridden_root(tmp_path):
     root = make_tree(tmp_path)
     rewrite(root / "plugins/cc10x/skills/building/SKILL.md", "seam, one test", "seam, one xxxx")

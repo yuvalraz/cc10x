@@ -38,29 +38,36 @@ GATE_STEPS = (
 STEP_TIMEOUT_S = 600
 
 
-def run(argv: list[str]) -> int:
+def run(argv: list[str], *, cwd=ROOT, timeout=None, forward_termination=False) -> int:
     print("$ " + " ".join(argv), flush=True)
     try:
         # Own session so a timeout kills the whole group: `uv run` and `claude plugin validate` do their work in grandchildren.
-        p = subprocess.Popen(argv, cwd=ROOT, start_new_session=True)
+        p = subprocess.Popen(argv, cwd=cwd, start_new_session=True)
     except OSError as exc:
         print(f"FAIL: cannot execute {argv[0]}: {exc}", flush=True)
         return 1
     try:
-        rc = p.wait(timeout=STEP_TIMEOUT_S)
+        rc = p.wait(timeout=STEP_TIMEOUT_S if timeout is None else timeout)
     except subprocess.TimeoutExpired:
-        kill_group(p)
+        kill_group(p, forward_termination)
         return TIMED_OUT_RC
     except BaseException:
         # Ctrl-C no longer reaches a child in its own session, so take the group down before re-raising.
-        kill_group(p)
+        kill_group(p, forward_termination)
         raise
     # A background member left by a passing step would keep running and block a `| cat` reader.
-    kill_group(p)
+    kill_group(p, forward_termination)
     return rc
 
 
-def kill_group(p: subprocess.Popen) -> None:
+def kill_group(p: subprocess.Popen, forward_termination=False) -> None:
+    # The outer heavy runner lets Clutch forward TERM (1s); ordinary steps retain immediate cleanup.
+    if forward_termination:
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+            p.wait(timeout=2)
+        except (ProcessLookupError, PermissionError, subprocess.TimeoutExpired):
+            pass
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):

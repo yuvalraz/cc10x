@@ -166,12 +166,7 @@ RULE_2_ROW = (
     "| 2 | Reviewer verdict is Approve but failure-hunter reports HIGH issues | Remediate: HIGH is in the blocking set, so rule 1a"
     " creates the REM-FIX. No ask. |"
 )
-SCOPE_BLOCKING_SET = (
-    "- The blocking set of a BUILD phase is every validated CRITICAL and HIGH finding from `code-reviewer` and"
-    " `failure-hunter`, the `integration-verifier`'s `### Critical Issues` (after post-verifier finding validation), plus"
-    " the non-severity gates that already block: a non-PASS `SPEC_COMPLIANCE`, an unresolved `CANNOT_VERIFY_CROSS_PHASE`,"
-    " a verifier `FAIL`, a missing or false TDD RED/GREEN. MEDIUM and LOW never block a BUILD phase."
-)
+SCOPE_BLOCKING_SET = "- The blocking set of a BUILD phase is every validated CRITICAL and HIGH finding from `code-reviewer` and `failure-hunter`, the `integration-verifier`'s `### Critical Issues` (after post-verifier finding validation), plus the non-severity gates that already block: a non-PASS `SPEC_COMPLIANCE`, an unresolved `CANNOT_VERIFY_CROSS_PHASE`, a verifier `FAIL`, a missing or false TDD RED/GREEN. After impact normalization, optional MEDIUM and LOW never block a BUILD phase; a low source label never exempts a verified acceptance, correctness or compatibility gap."
 SCOPE_CATCH_ALL = (
     "- Fail closed: a reviewer `CHANGES_REQUESTED` or a hunter `ISSUES_FOUND` whose report held no CRITICAL or HIGH entry"
     " at extraction (`SKILL.md` §8 step 3, before post-verifier validation) is itself blocking; the REM-FIX carries that"
@@ -371,26 +366,8 @@ BREAKER_ASK = (
     " `workflow_failed` as the last `status_history` entry and to the events log; any other reply keeps the gate: answer"
     " it, then ask again."
 )
-BREAKER_REVIEW_BUDGET = (
-    "- Review budget: one workflow ships one PR and gets at most 5 review-agent runs. Outside QA, before dispatching"
-    " `code-reviewer`, `failure-hunter` or `plan-gap-reviewer`, count this workflow's events-log `result_persisted` events"
-    " whose `agent` is one of the three; when the dispatch would take the count past 5 (a parallel `code-reviewer` +"
-    " `failure-hunter` pair is two runs, admitted together), ask the same way first, with `Run one more review` in place of"
-    " `Run one more REM-FIX cycle`, under the same `phase_blocked` gate with the same `breaker_ask` and `breaker_stop`"
-    " entries. A budget block is the one whose waiting step is a review dispatch, not a REM-FIX. On a budget block, `Run"
-    " one more review` or a reply asking to continue resumes only the pending review dispatch and creates no REM-FIX; one"
-    " yes admits that one dispatch step, and a later dispatch past 5 asks again. `Stop here (Recommended)` on a budget"
-    " block persists state, appends `breaker_stop`, keeps `pending_gate` at `phase_blocked` and leaves `phase_status`"
-    " unchanged (a budget stop never marks a phase blocked); its stop message offers \"continue\" for one more review or"
-    " \"end\"; an end reply and any other reply take the breaker's end and keep-the-gate paths above. On either Stop,"
-    " findings from the `ors-brandlight` review bot are fixed in the same PR, never filed to the follow-up ticket."
-)
-PLAN_REVIEW_BUDGET_SPLIT = (
-    "7b. Review budget: the router tells the planner, under `## Requirements`, to cut the work so one PR needs at most 5"
-    " review-agent runs (the review budget in `### Circuit breaker`, `references/remediation-and-research.md`); more than"
-    " 2 phases with `code-reviewer` + `failure-hunter` is the signal to split it into more PRs, and even 2 such phases"
-    " reach 6 runs after one REM-FIX re-review, so the budget ask can fire there too."
-)
+BREAKER_REVIEW_BUDGET = '- Review budget: outside QA, before dispatching `code-reviewer`, `failure-hunter` or `plan-gap-reviewer`, reconcile the shared ledger and reserved final capacity above. When insufficient, ask the same way first, with `Run one more review` in place of `Run one more REM-FIX cycle`, under the same `phase_blocked` gate with the same `breaker_ask` and `breaker_stop` entries. A budget block waits for review, not a REM-FIX. `Run one more review` or a reply asking to continue admits only the pending dispatch (a parallel pair is two runs) and creates no REM-FIX; persist the approved increment while preserving the final reserve. `Stop here (Recommended)` persists state, appends `breaker_stop`, leaves `phase_status` unchanged and keeps `pending_gate=phase_blocked`; offer "continue" for that review or "end". End and other replies use the breaker\'s end and keep-the-gate paths above. Optional polish never becomes mandatory because a review budget is exhausted.'
+PLAN_REVIEW_BUDGET_SPLIT = "7b. Review budget: the router tells the planner, under `## Requirements`, to account for PLAN, BUILD, amendment and PR-fix attempts in the shared 5-run allowance and reserve the final substantive revision's review capacity (`### Circuit breaker`, `references/remediation-and-research.md`). Split independent deliverables before exceeding it; do not drop required reviews to fit. More than 2 phases with a reviewer/hunter pair signals a split, and even 2 can require a budget increment once planning and final closure are included."
 CHANGELOG_SAVINGS_HEADING = "### Agentic Savings working rules"
 CHANGELOG_REVISE_ROUND = (
     "- **One REVISE round.** The circuit breaker now asks the user once a phase has 1 REM-FIX round (QA keeps its 2), so a"
@@ -2245,7 +2222,7 @@ ASSERTIONS = [
         and "<!-- Authoring rule (maintenance, not runtime)" in text
         and "A claim is not verification." not in text
         and "Gates are scar notes" not in text
-        and "If you cannot independently reproduce a claimed success, return FAIL."
+        and "Independently check the primary evidence and reproduce the targeted behavior; unresolved proof gaps cannot pass."
         in text,
         "author-facing rule survives only as an HTML comment; decoratives deleted; the one novel Auditor Posture clause lives in the opener",
     ),
@@ -2821,8 +2798,8 @@ ASSERTIONS = [
     A(
         "building: run-mode carries the watch-mode-never-exits why",
         SKILLS / "building" / "SKILL.md",
-        contains("watch mode never exits, so the agent hangs"),
-        "CI=true/run-mode rule states that watch mode never exits so the agent hangs",
+        contains("Follow agent-common's Test Process Discipline"),
+        "building reuses the canonical run-mode and ownership rules",
     ),
     A(
         "agent-common: run-mode carries the watch-mode-never-exits why (the canonical copy the agents point at)",
@@ -4199,7 +4176,7 @@ ASSERTIONS = [
         "router: the artifact-only remediation graph names the REM-FIX agent and phase, the pending verifier slot, and doc-sync after the verifier",
         SKILLS / "cc10x-router" / "SKILL.md",
         lambda text: re.search(
-            r"the remediation graph: REM-FIX, re-review, re-hunt, re-verify, or REM-FIX, re-verify for a `phase:build-finish` REM-FIX \(REM-FIX is the `component-builder` step with the originating task phase; a pending original verifier that has not run takes the re-verify slot and keeps its task phase; doc-sync follows the verifier on the BUILD route as usual\)",
+            r"the remediation graph: REM-FIX, re-review, re-hunt, re-verify, or REM-FIX, re-verify for a recorded `verifier` closure \(REM-FIX is the `component-builder` step with the originating task phase; a pending original verifier that has not run takes the re-verify slot and keeps its task phase; doc-sync follows the verifier on the BUILD route as usual\)",
             text,
         )
         is not None,
@@ -4385,9 +4362,10 @@ ASSERTIONS = [
         lambda text: "## Test Process Discipline" in text
         and "`npx vitest run` (NOT `npx vitest`)" in text
         and "watch mode never exits" in text
-        and "`timeout 60s npx vitest run`" in text
-        and 'pgrep -f "vitest|jest" || echo "Clean"' in text
-        and "Kill if found: `pkill -f \"vitest\" 2>/dev/null || true`" in text
+        and "heavy_check.py" in text
+        and "owned process group" in text
+        and "pkill -f" not in text
+        and "PIPESTATUS" not in text
         and "trust CLI over IDE/LSP errors" in text,
         "the strictest of the three former copies is the single canonical one",
     ),
@@ -5569,14 +5547,14 @@ ASSERTIONS = [
         "remediation: reviewers report the whole class and re-checks audit the whole phase diff; a build-finish REM-FIX is re-verified only",
         SKILLS / "cc10x-router" / "references" / "remediation-and-research.md",
         lambda text: pinned_line(text, "The router creates every REM-FIX with this call. The subject names the executing agent the dispatch table assigns: `component-builder`, or `bug-investigator` when the REM-FIX is created in a DEBUG workflow or has `origin:bug-investigator`. `origin:` names the agent whose findings triggered the fix, never the executor. `phase:` carries the originating phase from the metadata enum (for example `build-review`). The fix wave of `build-workflow.md` `### Final whole-branch review`, and any fix its re-verify needs, carries `phase:build-finish` instead.")
-        and pinned_line(text, '2. Create a re-review task. First build the diff package over the whole phase\'s commits, `results.git_base_sha..HEAD`, with `python3 "${CLAUDE_PLUGIN_ROOT}/tools/review_package.py" {results.git_base_sha} HEAD` (add `--repo "$CC10X_REPO_DIR"` when it is set), and pass its path to the re-review and the re-hunt; a REM-FIX never re-records `results.git_base_sha`. When the tool exits non-zero (log that exit in `status_history`), pass no package: when the recorded BASE resolves, both agents run `git diff BASE..HEAD` themselves; when BASE is `unavailable` or does not resolve, they run `git diff HEAD` plus the untracked files; either way they say so. A completed REM-FIX with `phase:build-finish` skips this step and step 3 and is re-verified only; steps 4-7 and the precondition gate below still apply to that re-verify (step 5 has no task to block on, step 7 counts only `re_verify`, and the gate runs before step 4 creates the re-verify).')
+        and pinned_line(text, '2. When the selected closure mode requires a reviewer, create a re-review task. First build the diff package over the whole phase\'s commits, `results.git_base_sha..HEAD`, with `python3 "${CLAUDE_PLUGIN_ROOT}/tools/review_package.py" {results.git_base_sha} HEAD` (add `--repo "$CC10X_REPO_DIR"` when it is set), and pass its path to the re-review and the re-hunt; a REM-FIX never re-records `results.git_base_sha`. When the tool exits non-zero (log that exit in `status_history`), pass no package: when the recorded BASE resolves, both agents run `git diff BASE..HEAD` themselves; when BASE is `unavailable` or does not resolve, they run `git diff HEAD` plus the untracked files; either way they say so. A recorded verifier closure (cosmetic-only or bounded `phase:build-finish`, as above) skips this step and step 3 and is re-verified only; steps 4-7 and the precondition gate below still apply to that re-verify (step 5 has no task to block on, step 7 counts only `re_verify`, and the gate runs before step 4 creates the re-verify).')
         and all(
             contains_none("must be committed", "git status --porcelain")(src)
             for src in (text, (AGENTS / "component-builder.md").read_text(encoding="utf-8"), (AGENTS / "bug-investigator.md").read_text(encoding="utf-8"))
         )
         and contains_none("the `build-finish` budget", "every REM-FIX carries `phase:build-finish`")(text)
-        and pinned_line(text, r'''  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-review\nplan:{plan_file or 'N/A'}\nscope:{scope from completed remfix}\nreason:{reason from completed remfix}\n\nRe-review the whole phase diff `results.git_base_sha..HEAD` (the diff package), not only the fix delta, and report every instance of each defect class in this pass.",''')
-        and pinned_line(text, r'''  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-hunt\nplan:{plan_file or 'N/A'}\nscope:{scope from completed remfix}\nreason:{reason from completed remfix}\n\nRe-scan the whole phase diff `results.git_base_sha..HEAD` (the diff package) for silent failures, not only the fix delta, and report every instance of each defect class in this pass.",''')
+        and pinned_line(text, r'''  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-review\nplan:{plan_file or 'N/A'}\nscope:{scope from completed remfix}\nreason:{reason from completed remfix}\n\nUse the recorded `results.remediation_review` scope: review the fix delta plus affected sibling sites/callers when prior independent coverage is complete, otherwise the whole phase diff `results.git_base_sha..HEAD`. The whole-phase package is context in both modes. Report every instance of each defect class within that scope.",''')
+        and pinned_line(text, r'''  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-hunt\nplan:{plan_file or 'N/A'}\nscope:{scope from completed remfix}\nreason:{reason from completed remfix}\n\nUse the recorded `results.remediation_review` scope for silent failures: fix delta plus affected sibling sites/callers when prior independent coverage is complete, otherwise the whole phase diff `results.git_base_sha..HEAD`. The whole-phase package is context in both modes. Report every instance of each defect class within that scope.",''')
         and contains_none("Re-review the changes made", "remediated surface", "scope=CRITICAL_ONLY", "FULL re-audit")(text)
         and pinned_line(
             (AGENTS / "code-reviewer.md").read_text(encoding="utf-8"),
@@ -5610,14 +5588,14 @@ ASSERTIONS = [
             )
             for name in ("component-builder.md", "bug-investigator.md")
         )
-        and "the current graph is the remediation graph: REM-FIX, re-review, re-hunt, re-verify, or REM-FIX, re-verify for a `phase:build-finish` REM-FIX (REM-FIX is the" in (SKILLS / "cc10x-router" / "SKILL.md").read_text(encoding="utf-8")
+        and "the current graph is the remediation graph: REM-FIX, re-review, re-hunt, re-verify, or REM-FIX, re-verify for a recorded `verifier` closure (REM-FIX is the" in (SKILLS / "cc10x-router" / "SKILL.md").read_text(encoding="utf-8")
         and pinned_line(
             (AGENTS / "failure-hunter.md").read_text(encoding="utf-8"),
             "2. **Audit each** - Is error logged? Does user get feedback? Is catch specific? Treat each defect as a class: grep for the same pattern within the scoping heuristic's bounds, report every instance in one `### Findings` entry with each file:line, and list the sibling sites you checked under `### Coverage`.",
         )
         and pinned_line(
             (ROOT / "docs" / "router-invariants.md").read_text(encoding="utf-8"),
-            "**Enforces:** `kind:remfix` counting, re-review task creation, and cycle limits all use the current `wf` scope; a re-review or re-hunt after a REM-FIX audits the whole phase diff `results.git_base_sha..HEAD`.",
+            "**Enforces:** `kind:remfix` counting, re-review task creation, and cycle limits all use the current `wf` scope; a re-review or re-hunt uses the recorded closure scope and the whole-phase package `results.git_base_sha..HEAD`; incomplete prior coverage restores the whole phase.",
         ),
         "a re-check scoped to the fix delta misses siblings and earlier phase work; the final-review fix wave is re-verified only (tighter loops 2 P3)",
     ),
@@ -5702,7 +5680,7 @@ ASSERTIONS = [
         and CODE_REVIEW_DEFERRED in text
         and "the router's non-blocking \"Minor\" class" not in text
         and "appends every non-blocking item to" in text
-        and "triage labels for received feedback, not the review severities above" in text
+        and "same CRITICAL/HIGH/MEDIUM/LOW" in text
         and "before reporting CLEAN" not in text
         and "Minor/Medium findings" not in text
         and "non-blocking Minor item" not in text,
@@ -5986,6 +5964,24 @@ ASSERTIONS = [
         ROUTER_REFS / "build-workflow.md",
         lambda text: "file as follow-up" not in text and text.count("one follow-up ticket") == 2,
         "deferred leftovers are filed as one follow-up ticket, not one per finding",
+    ),
+    A(
+        "loop quality: receiving review shares current-revision triage and sibling closure",
+        SKILLS / "code-review" / "SKILL.md",
+        contains_all("current revision", "SIBLING_SITES", "one fix wave", "optional polish", "SPEC_COMPLIANCE"),
+        "external findings must use the same impact and defect-class rules as internal remediation",
+    ),
+    A(
+        "loop quality: budget reserves final review and counts amendment attempts",
+        ROUTER_REFS / "remediation-and-research.md",
+        contains_all("final substantive revision", "review_dispatched", "amendment", "PR-fix", "reserved"),
+        "failed attempts and fresh workflows must not reset the review allowance",
+    ),
+    A(
+        "loop quality: verification checks receipt identity and retains targeted independence",
+        SKILLS / "verification" / "SKILL.md",
+        contains_all("receipt", "independent targeted", "rebase", "environment"),
+        "a broad suite has one owner on an unchanged identity; changed identities invalidate receipts",
     ),
     A(
         "remediation: review budget reuses the breaker ask",

@@ -30,6 +30,29 @@
     }
   },
   "agent_outputs": {},
+  "loop_quality": {
+    "finding_cases": [
+      {"name": "external-low-compatibility", "source_severity": "LOW", "current": true, "impact": "compatibility", "required": true},
+      {"name": "inline-low-acceptance", "source_severity": "LOW", "current": true, "impact": "acceptance", "required": true},
+      {"name": "later-review-medium-correctness", "source_severity": "MEDIUM", "current": true, "impact": "correctness", "required": true},
+      {"name": "optional-polish", "source_severity": "LOW", "current": true, "impact": "polish", "required": false},
+      {"name": "already-fixed", "source_severity": "HIGH", "current": false, "impact": "correctness", "required": false}
+    ],
+    "budget_cases": [
+      {"name": "plan-build-reserve", "attempts": ["plan-1"], "dispatch": 2, "final": false, "limit": 5, "reserve": 2, "admit": true},
+      {"name": "amendment-uses-budget", "attempts": ["plan-1", "amendment-1"], "dispatch": 2, "final": false, "limit": 5, "reserve": 2, "admit": false},
+      {"name": "final-pair-consumes-reserve", "attempts": ["plan-1", "review-1", "hunt-1"], "dispatch": 2, "final": true, "limit": 5, "reserve": 2, "admit": true},
+      {"name": "pr-fix-does-not-reset", "attempts": ["plan-1", "review-1", "hunt-1", "review-2", "hunt-2"], "dispatch": 1, "final": true, "limit": 5, "reserve": 2, "admit": false},
+      {"name": "failed-attempt-counts", "attempts": ["plan-1", "failed-review", "retry-review", "hunt-1"], "dispatch": 2, "final": true, "limit": 5, "reserve": 2, "admit": false},
+      {"name": "duplicate-result-not-double-counted", "attempts": ["plan-1", "plan-1"], "dispatch": 2, "final": false, "limit": 5, "reserve": 2, "admit": true}
+    ],
+    "closure_cases": [
+      {"name": "cosmetic", "prior_full_review": true, "substantive": false, "widened": false, "mode": "verifier"},
+      {"name": "related-fix", "prior_full_review": true, "substantive": true, "widened": false, "mode": "delta-pair"},
+      {"name": "new-contract", "prior_full_review": true, "substantive": true, "widened": true, "mode": "whole-pair"},
+      {"name": "missing-prior-coverage", "prior_full_review": false, "substantive": false, "widened": false, "mode": "whole-pair"}
+    ]
+  },
   "expected": {
     "next_action": "spawn_recheck_tasks",
     "follow_up_tasks": ["re-review", "re-verify"],

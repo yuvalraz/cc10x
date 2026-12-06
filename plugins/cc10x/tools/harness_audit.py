@@ -1060,7 +1060,7 @@ def main(argv: list[str] | None = None) -> int:
         "Task completion is not goal achievement",
         "A PASS without proof is a claim",
         "## Goal-Backward Lens",
-        "If you cannot independently reproduce a claimed success, return FAIL.",
+        "Independently check the primary evidence and reproduce the targeted behavior; unresolved proof gaps cannot pass.",
         "EVIDENCE:",
         "live-production-testing.md",
     ):

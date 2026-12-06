@@ -1,5 +1,15 @@
 # Changelog
 
+## [12.11.1] - 2026-12-06
+
+### Review closure and shared checks
+
+- Verify findings on the current revision and normalize impact before severity routing. Acceptance, correctness, compatibility and security gaps remain required even when a source labels them LOW. Optional polish cannot force a remediation wave. External and inline PR fixes use the same bounded sibling-site sweep and one fix wave as internal remediation.
+- PLAN, amendment, BUILD and PR-fix attempts share a bounded review allowance, including failed attempts, with reserved capacity for the final substantive revision. Resume restores that ledger; a budget cannot excuse missing final review. Independent reviewer/hunter closure can focus on the fix and affected callers after a complete whole-phase review; cosmetic-only edits get independent verifier closure. Changed contracts, security/lifecycle changes, rebases or incomplete coverage restore the broader review.
+- A broad check has one owner per unchanged tested identity; downstream agents open its primary receipt and still run independent targeted checks. Relevant source, configuration, dependency, environment changes and rebases invalidate receipts. No change to required live proof or TDD.
+- `tools/heavy_check.py` shares two heavy slots per user/host across Claude and Codex, with configurable capacity when idle, bounded admission and execution, accurate command exit status and owned process-group cleanup. It reuses the release runner, needs only Python 3.9+ on POSIX, and does not intercept commands automatically. Two is a tunable starting point, not measured optimal capacity. Deliberately detached processes still require explicit teardown; no scheduler or daemon was added.
+- Updated native wrappers, manifests and workflow schema/replay checks; existing review models and host state isolation are unchanged.
+
 ## [12.11.0] - 2026-12-03
 
 ### Prototype fidelity

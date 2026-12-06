@@ -155,6 +155,7 @@ Rules:
 - `qa.negotiation` is created at QA step 0c (a regression run seeds it from the source QA workflow), amended only by the grant-gate law — `grants` on an answer, `pending_grant` while a question is open, whichever gate raised it — and read by every QA dispatch: `grants` (each `granted | denied | ask`; `ask` means a batched router gate when first needed, never an agent question), `test_plan_approval` (`wait | run`), `users_words` (the user's answer, verbatim), `recorded_at`, `pending_grant` (the open grant request while the grant gate is raised, else null).
 - `results.topology` stores the topology resolver's JSON from QA step 0b exactly as `resolve` printed it — `match`, `records`, `run_members`, `derived_slug`, `warnings`, `home`.
 - `status_history` is an append-only summary of major router decisions; `remediation_history` holds exactly one entry per remediation round (see `### Circuit breaker` in `remediation-and-research.md`).
+- `results.review_budget` is null until review admission, then `{owner_workflow, limit, reserved}`; the owner workflow stores the shared review-attempt ledger for one deliverable. `limit` and `reserved` are non-negative integers, `limit` is positive, and approved increments update the limit with a `status_history` reason. `results.remediation_review` records `{mode, prior_identity, current_identity, delta, reason}`, where mode is `whole-pair`, `delta-pair` or `verifier`; `results.review_closure` records `{reviewed_identity, current_identity, scope, independent_review, independent_verification}`. Identity includes commit and dirty/untracked digest. These records are router-owned, optional on older artifacts, and consumed on resume and before phase exit; a stale identity cannot close a new revision. Broad-check receipts stay in existing workflow `evidence`, with agent-common's identity/output fields. These are router gates, not claims of automatic hook enforcement.
 
 Router gates (operational definitions — a gate name without these semantics is meaningless):
 
@@ -190,6 +191,7 @@ Workflow event log:
 - Event types the router appends:
   - `workflow_started` (at workflow bootstrap)
   - `result_persisted` (each agent result persisted to the artifact; `phase` is the task phase and `details.phase_id` is the `phase_cursor` value, written as the literal `N/A` when `phase_cursor` is null (routes without phases, a BUILD with no plan phases); `decision` is the contract status, written `NEEDS_GRILLING` when a TRIAGED result sets `NEEDS_GRILLING=true`)
+  - `review_dispatched` (before each review attempt, including amendment/failed/inline attempts; the budget owner's ledger carries `details.dispatch_id`, `details.source_workflow` and `details.revision`; a matching `result_persisted` carries the same dispatch ID and is not counted twice)
   - `phase_started` (BUILD step 11a, once per phase; `details.phase_id` is the `phase_cursor` value)
   - `remediation_created` (one per remediation round, appended with its `remediation_history` entry; `phase` is the REM-FIX's `phase:` value and `details.phase_id` as above)
   - `memory_finalized` (Memory Update)

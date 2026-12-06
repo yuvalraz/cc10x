@@ -1,6 +1,6 @@
 {
   "name": "cc10x",
-  "version": "12.11.0",
+  "version": "12.11.1",
   "description": "The branded cc10x workflows for Codex: shared specialist prompts, independent review, durable session state and native lifecycle hooks.",
   "skills": "./codex/skills/",
   "hooks": "./codex/hooks.json"

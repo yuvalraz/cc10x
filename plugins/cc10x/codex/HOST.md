@@ -35,6 +35,8 @@ For an explicit cross-host handoff, read the original artifact as evidence; reco
 
 ## Actual native role dispatch
 
+Heavy-check admission is shared with Claude: use the canonical `tools/heavy_check.py` command and stable per-user lock directory from agent-common. Do not translate that resource path into native workflow state or a plugin-version directory. Workflow receipts, review budgets and closure evidence remain session-scoped; an explicit cross-host handoff carries evidence/consumed allowance without mutating another live host's workflow. This helper is cooperative command admission, not automatic interception of shell tools.
+
 This skill explicitly requests fresh subagents for the source role graph when delegation is available. It does not register fictional `cc10x:*` agent types. Use the actual native `spawn_agent`/collaboration equivalent and inspect its schema. Do not carry over Claude frontmatter model names, effort, tool allowlists or permissions; inherit parent settings unless the user chooses otherwise.
 
 Assemble canonical role instructions with:

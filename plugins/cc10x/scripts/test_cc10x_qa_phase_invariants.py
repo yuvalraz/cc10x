@@ -3762,6 +3762,7 @@ PP50F_SECTIONS = (
     "## Original User Request",
     "## Approved Context Files",
     "## Previous Agent Findings",
+    "## Check Ownership",
     "## QA Bug Context",
     "## Grants",
 )
