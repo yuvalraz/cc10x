@@ -48,6 +48,26 @@ def test_planning_build_tier_assignment_carries_the_d2_checklist():
     assert "### Task N: [Component Name]\n#### Build Tier\n" in template
 
 
+def test_planning_build_tier_format_contract():
+    text = read(SKILLS / "planning" / "SKILL.md")
+    for needle in (
+        "`sonnet` or `inherit`, in backticks, then ` — ` and a one-line reason.",
+        "Replace the whole bracketed placeholder: the value line begins with a backtick.",
+        "The router passes `model: sonnet` for `sonnet` and no `model` for `inherit`.",
+        "A `direct`-mode plan and QA artifacts carry none.",
+        "Give `sonnet` only when the phase brief passes every item of the Sonnet-ready checklist",
+        "otherwise give `inherit` and name the item it misses",
+        "Earning `sonnet` means writing the brief until it passes, never lowering the bar. The gates do not follow the builder: reviewers and the verifier keep their own tiers.",
+    ):
+        assert needle in text, needle
+    assert pinned_line(text, "`sonnet` — every edit is a quoted line at a named anchor, with its pin and test given")
+    template = text.split("## Task Structure", 1)[1].split("## Context References", 1)[0]
+    assert (
+        "#### Build Tier\n[`sonnet` or `inherit`] — [one-line reason; `sonnet` only when the brief passes every Sonnet-ready checklist item]\n"
+        in template
+    )
+
+
 def test_planning_linear_and_orca_hand_off():
     text = read(SKILLS / "planning" / "SKILL.md")
     for needle in (
@@ -56,5 +76,6 @@ def test_planning_linear_and_orca_hand_off():
         "`build:sonnet` label",
         "orca orchestration worker-start` on the capable session model",
         "tools/phase_brief.py PLAN_FILE PHASE",
+        "prints `wrote <path>: <n> lines`",
     ):
         assert needle in text, needle

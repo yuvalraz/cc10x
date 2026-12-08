@@ -148,7 +148,7 @@ Prefer the highest seam that still covers the risk. A unit test that doesn't exe
 
 ## Build Tier Assignment
 
-Each phase of a PLAN-route plan carries a `### Build Tier` line naming the model its `component-builder` runs on: `sonnet` or `inherit`, in backticks, then ` — ` and a one-line reason. Put the heading directly under the phase heading, one heading level deeper than it (`#### Build Tier` under a `### Task N:` heading); readers accept any heading depth. The router passes `model: sonnet` for `sonnet` and no `model` for `inherit`. A phase with no line is `inherit`, so a plan written before build tiers dispatches exactly as before. A `direct`-mode plan and QA artifacts carry none.
+Each phase of a PLAN-route plan carries a `### Build Tier` line naming the model its `component-builder` runs on: `sonnet` or `inherit`, in backticks, then ` — ` and a one-line reason. Replace the whole bracketed placeholder: the value line begins with a backtick. Put the heading directly under the phase heading, one heading level deeper than it (`#### Build Tier` under a `### Task N:` heading); readers accept any heading depth. The router passes `model: sonnet` for `sonnet` and no `model` for `inherit`. A phase with no line is `inherit`, so a plan written before build tiers dispatches exactly as before. A `direct`-mode plan and QA artifacts carry none.
 
 Give `sonnet` only when the phase brief passes every item of the Sonnet-ready checklist; otherwise give `inherit` and name the item it misses:
 
@@ -169,7 +169,7 @@ Earning `sonnet` means writing the brief until it passes, never lowering the bar
 
 ### Linear and Orca hand-off
 
-When slices become Linear tickets built by Orca workers, each slice ticket carries its phase brief in the description's collapsible `Agent notes` section: run `python3 ${CLAUDE_PLUGIN_ROOT}/tools/phase_brief.py PLAN_FILE PHASE`, which writes `.cc10x/phase-<PHASE>-brief.md` and prints only its path, and paste that file's content. The tool matches only `Phase <id>` headings, so for a plan written with `### Task N:` headings paste the task's section directly. A `sonnet` phase's ticket also carries the `build:sonnet` label. Start its worker with `orca orchestration worker-start` on the capable session model: the worker's router reads the phase's `### Build Tier` and runs only that phase's `component-builder` on Sonnet, so the router, the reviewers and the verifier keep their tiers.
+When slices become Linear tickets built by Orca workers, each slice ticket carries its phase brief in the description's collapsible `Agent notes` section: run `python3 ${CLAUDE_PLUGIN_ROOT}/tools/phase_brief.py PLAN_FILE PHASE`, which writes `.cc10x/phase-<PHASE>-brief.md` and prints `wrote <path>: <n> lines`, and paste that file's content. The tool matches only `Phase <id>` headings, so for a plan written with `### Task N:` headings paste the task's section directly. A `sonnet` phase's ticket also carries the `build:sonnet` label. Start its worker with `orca orchestration worker-start` on the capable session model: the worker's router reads the phase's `### Build Tier` and runs only that phase's `component-builder` on Sonnet, so the router, the reviewers and the verifier keep their tiers.
 
 ## Wide-Refactor Phasing
 
