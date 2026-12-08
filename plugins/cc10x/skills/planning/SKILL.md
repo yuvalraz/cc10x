@@ -48,6 +48,8 @@ Each task in the plan:
 
 ```markdown
 ### Task N: [Component Name]
+#### Build Tier
+[`sonnet` or `inherit`] — [one-line reason; `sonnet` only when the brief passes every Sonnet-ready checklist item]
 **Objective:** [what this task achieves]
 **Files/Surfaces:** [exact files to create/modify]
 **Dependencies:** [previous task IDs or "none"]
@@ -143,6 +145,31 @@ Prefer the highest seam that still covers the risk. A unit test that doesn't exe
 **Prefer existing seams to new ones.** The fewer seams across the codebase, the better — the ideal number is one. If new seams are needed, propose them at the highest point you can.
 
 **Record proposed seams in each phase.** Each phase's plan carries a `### Test Seams` line naming the seam(s) that phase will test at. These feed the builder's **enforced** seam gate (`TEST_SEAMS` + `SEAM_GATE_STATUS`, validated fail-closed per `build_scope`). Planned seams are the starting contract, not a suggestion — the builder must confirm or formally disagree; see `cc10x:building`.
+
+## Build Tier Assignment
+
+Each phase of a PLAN-route plan carries a `### Build Tier` line naming the model its `component-builder` runs on: `sonnet` or `inherit`, in backticks, then ` — ` and a one-line reason. Replace the whole bracketed placeholder: the value line begins with a backtick. Put the heading directly under the phase heading, one heading level deeper than it (`#### Build Tier` under a `### Task N:` heading); readers accept any heading depth. The router passes `model: sonnet` for `sonnet` and no `model` for `inherit`. A phase with no line is `inherit`, so a plan written before build tiers dispatches exactly as before. A `direct`-mode plan and QA artifacts carry none.
+
+Give `sonnet` only when the phase brief passes every item of the Sonnet-ready checklist; otherwise give `inherit` and name the item it misses:
+
+1. exact files, each with a line range or a named anchor
+2. the symbols to touch, by name
+3. contracts verbatim: signatures, schemas, response shapes, pinned lines
+4. concrete test cases, each input with its expected output
+5. exit criteria a command can check
+6. no open decisions and no "choose between" wording
+
+```text
+### Build Tier
+
+`sonnet` — every edit is a quoted line at a named anchor, with its pin and test given
+```
+
+Earning `sonnet` means writing the brief until it passes, never lowering the bar. The gates do not follow the builder: reviewers and the verifier keep their own tiers.
+
+### Linear and Orca hand-off
+
+When slices become Linear tickets built by Orca workers, each slice ticket carries its phase brief in the description's collapsible `Agent notes` section: run `python3 ${CLAUDE_PLUGIN_ROOT}/tools/phase_brief.py PLAN_FILE PHASE`, which writes `.cc10x/phase-<PHASE>-brief.md` and prints `wrote <path>: <n> lines`, and paste that file's content. The tool matches only `Phase <id>` headings, so for a plan written with `### Task N:` headings paste the task's section directly. A `sonnet` phase's ticket also carries the `build:sonnet` label. Start its worker with `orca orchestration worker-start` on the capable session model: the worker's router reads the phase's `### Build Tier` and runs only that phase's `component-builder` on Sonnet, so the router, the reviewers and the verifier keep their tiers.
 
 ## Wide-Refactor Phasing
 
