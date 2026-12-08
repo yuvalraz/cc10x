@@ -1,5 +1,25 @@
 # Changelog
 
+## [12.12.0] - 2026-12-08
+
+### Sonnet build tier
+
+- **Plans carry a build tier.** Each phase of a PLAN-route plan has a `### Build Tier` heading whose next line is `sonnet` or `inherit` in backticks, then ` — ` and a one-line reason. The planner gives `sonnet` only when the phase brief passes the six-item Sonnet-ready checklist in `skills/planning/SKILL.md` `## Build Tier Assignment` (planner step 11a), and now runs at `effort: max` to write briefs that pass. A phase with no line is `inherit`.
+- **The router applies it to the builder only.** A `sonnet` phase's `component-builder` is dispatched with `model: sonnet`. A phase with `inherit`, no line or an unknown value is dispatched with no `model`, as before; an unknown value is stored as `inherit` with a `build_tier_unknown` entry. `normalized_phases[].build_tier` is optional. A `phase:build-finish` REM-FIX counts toward no phase and passes no `model`.
+- **Escalation.** A Sonnet builder re-dispatched after a non-PASS return (`STATUS: FAIL`, blocked, partial, or a return the router treats as invalid, missing or `BLOCKED`, such as a second checkpoint with no progress), including the REM-FIX created for that return, or on a REM-FIX after the phase already had one, runs on `model: opus`. The first REM-FIX after a reviewer, hunter or verifier finding, a checkpoint continuation and a dispute-only return stay on the current model. Once escalated, the phase stays on Opus (`build_tier_escalated`). A rejected `model` degrades to no `model` (`build_tier_degraded`; a rejected `opus` on a Sonnet session stops the phase instead), and a degrade wins over a sticky escalation. Applies only on the Claude host with a real Agent dispatch. The circuit breaker's count and asks are unchanged.
+- **Gates stay capable.** `plan-gap-reviewer` is back on `model: inherit`, reversing its 12.11.1 move to Sonnet, and returns a BLOCKING `hidden_assumptions` finding for any `sonnet` phase whose brief fails the checklist. `code-reviewer` and `failure-hunter` stay on Sonnet; `integration-verifier` stays `inherit`.
+- **Linear and Orca hand-off.** Slice tickets carry the phase brief in Agent notes and the `build:sonnet` label; workers start on the capable session model and the build tier routes only the builder to Sonnet. Codex treats `build_tier` as advisory and ignores it.
+
+#### Prompt change record
+
+- **Classification:** `orchestration_sensitive`. The router gains a per-dispatch `model` for `component-builder`. Shipped with replay cases and a mutation test, not as a prompt-only round.
+- **What changed:** `agents/planner.md` (effort, step 11a); `skills/planning/SKILL.md` (`## Build Tier Assignment`, `### Linear and Orca hand-off`); router `SKILL.md` §7, `references/build-workflow.md` step 8, `references/remediation-and-research.md` (`### Build tier escalation`), `references/workflow-artifact-and-hook-policy.md`; `codex/HOST.md`; `agents/plan-gap-reviewer.md` (model, Sonnet-ready rule); replay `build_tier_cases` in `tests/fixtures/build-remediation-loop.json`, checked by `tools/workflow_replay_check.py`, with a mutation row in `scripts/test_cc10x_validators.py`; 12 new pin tests in three new pytest files (`scripts/test_cc10x_build_tier_planner.py`, `scripts/test_cc10x_build_tier_router.py`, `scripts/test_cc10x_build_tier_gap_reviewer.py`) and one amended needle in `tools/prompt_clause_assertions.py`; regenerated Codex wrappers.
+- **Why it is safe:** expand-only. Untagged, `inherit` and unknown phases dispatch with no `model` (replay case `untagged phase: no model (flag-off parity)`). Old plans and artifacts resume unchanged. No key, bucket or status was removed or renamed. One pinned sentence changed as a labelled exception: router `SKILL.md` §7's "the router passes none" now names the build-tier exception, and its pin needle moved with it; every dispatch that passed no `model` before still passes none.
+- **External reference or prior pattern:** Claude Code sub-agents doc (the per-invocation `model` alias outranks frontmatter); the `### Test Seams` plan-line pattern; the router's per-role tier table.
+- **Copied wording, structure, or principle:** structure from the `### Test Seams` pattern; wording new.
+- **Invariants intentionally untouched:** ADR 0001 (seam gate), ADR 0003 (blocking severity), `FINDING_BUCKETS`, the circuit breaker, every agent's model other than `plan-gap-reviewer`, the review budget.
+- **Honest claim boundary:** the cost saving is unmeasured; Sonnet-readiness is judged by the planner and the plan-gap-reviewer, not proven by a tool.
+
 ## [12.11.1] - 2026-12-06
 
 ### Review closure and shared checks

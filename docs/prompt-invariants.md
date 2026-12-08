@@ -1,6 +1,6 @@
 # CC10X Prompt Behavioral Invariant Registry
 
-> **Status note:** Aligned to the `v12.11.1` product line as released on 2026-12-06 (v12.11.1; the release before it was v12.11.0), against `plugins/cc10x/agents/` and `plugins/cc10x/skills/`. Release history lives in `CHANGELOG.md`. PINV-013 to PINV-019 register the seven agents added after the original set; the companion registry `router-invariants.md` is aligned to the same tree.
+> **Status note:** Aligned to the `v12.12.0` product line as released on 2026-12-08 (v12.12.0; the release before it was v12.11.1), against `plugins/cc10x/agents/` and `plugins/cc10x/skills/`. Release history lives in `CHANGELOG.md`. PINV-013 to PINV-019 register the seven agents added after the original set; the companion registry `router-invariants.md` is aligned to the same tree.
 
 ## Purpose
 

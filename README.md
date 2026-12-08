@@ -21,7 +21,7 @@
   Fail-closed gates &nbsp;·&nbsp; survives compaction &nbsp;·&nbsp; dispatch-by-reference &nbsp;·&nbsp; test honesty gates &nbsp;·&nbsp; anti-anchored review
 </p>
 
-**Current version:** 12.11.1
+**Current version:** 12.12.0
 
 Heavy test/build commands share a local two-slot limit across Claude and Codex:
 
@@ -883,10 +883,11 @@ If you need to understand or evolve the harness, start there after reading `cc10
 ## Version History
 
 <details>
-<summary><strong>Release history (v5.3 → v12.11.1)</strong></summary>
+<summary><strong>Release history (v5.3 → v12.12.0)</strong></summary>
 
 | Version | Highlights |
 | --------- | ------------ |
+| **v12.12.0** | Sonnet build tier: plan phases carry `Build Tier: sonnet` or `inherit`; the router runs a sonnet phase's builder on Sonnet and escalates to Opus on a non-PASS return or a second REM-FIX; plan-gap-reviewer back on the capable tier and gates Sonnet-ready briefs; planner at max effort. See the CHANGELOG entry. |
 | **v12.11.1** | Current-revision finding triage, shared bounded review budget with final coverage, independent scoped closure, reusable check receipts and a shared POSIX heavy-check runner for Claude/Codex. |
 | **v12.11.0** | Prototype fidelity: one reference file holds the prototype-to-build UI method (measure, state matrix, gap table, verify gate), with pointers in six skills that fire only when a UI prototype is in scope. Also the Agentic Savings working rules, reviewers on Sonnet, an optional live build board, and the loop pane and enforcing guards removed. See the CHANGELOG entry. |
 | **v12.10.0** | Remediation release: agent-common is now delivered to 13 agents, Python 3.9 floor with a preflight hook, rewritten git guard, router consistency fixes, docs reset. See the CHANGELOG entry. |
@@ -1003,5 +1004,5 @@ MIT License
 ---
 
 <p align="center">
-  <strong>cc10x v12.11.1</strong>
+  <strong>cc10x v12.12.0</strong>
 </p>
