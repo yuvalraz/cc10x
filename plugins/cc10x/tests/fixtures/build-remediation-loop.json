@@ -64,7 +64,14 @@
       {"name": "escalated phase stays on opus after resume", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": true, "host": "claude", "model": "opus"},
       {"name": "inherit second REM-FIX never escalates", "build_tier": "inherit", "dispatch": "remfix", "prior_phase_remfix_count": 1, "after_non_pass": false, "escalated": false, "host": "claude", "model": null},
       {"name": "codex host ignores build_tier", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "codex", "model": null},
-      {"name": "sonnet checkpoint continuation keeps sonnet even when the checkpoint return carried STATUS: FAIL", "build_tier": "sonnet", "dispatch": "checkpoint", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": "sonnet"}
+      {"name": "sonnet checkpoint continuation keeps sonnet even when the checkpoint return carried STATUS: FAIL", "build_tier": "sonnet", "dispatch": "checkpoint", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": "sonnet"},
+      {"name": "escalated sonnet checkpoint continuation stays on opus", "build_tier": "sonnet", "dispatch": "checkpoint", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": true, "host": "claude", "model": "opus"},
+      {"name": "build-finish REM-FIX passes no model", "build_tier": "sonnet", "phase": "build-finish", "dispatch": "remfix", "prior_phase_remfix_count": 1, "after_non_pass": true, "escalated": false, "host": "claude", "model": null},
+      {"name": "inherit re-dispatch after a non-PASS never escalates", "build_tier": "inherit", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": null},
+      {"name": "sonnet REM-FIX after an invalid contract escalates", "build_tier": "sonnet", "dispatch": "remfix", "last_return": "invalid_contract", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": "opus"},
+      {"name": "sonnet re-dispatch after a no-progress second checkpoint escalates", "build_tier": "sonnet", "dispatch": "initial", "last_return": "no_progress_checkpoint", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": "opus"},
+      {"name": "sonnet re-dispatch after a dispute-only return stays on sonnet", "build_tier": "sonnet", "dispatch": "initial", "last_return": "dispute_only", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": "sonnet"},
+      {"name": "inline no-subagent fallback passes no model", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "inline", "model": null}
     ]
   },
   "expected": {

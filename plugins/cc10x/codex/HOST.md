@@ -39,7 +39,7 @@ Heavy-check admission is shared with Claude: use the canonical `tools/heavy_chec
 
 This skill explicitly requests fresh subagents for the source role graph when delegation is available. It does not register fictional `cc10x:*` agent types. Use the actual native `spawn_agent`/collaboration equivalent and inspect its schema. Do not carry over Claude frontmatter model names, effort, tool allowlists or permissions; inherit parent settings unless the user chooses otherwise.
 
-A plan phase's `### Build Tier` (`normalized_phases[].build_tier`) is advisory here: it never adds a model to a native spawn, and Codex output keeps its current model handling.
+A plan phase's `### Build Tier` (`normalized_phases[].build_tier`) is advisory here: it never adds a model to a native spawn, Codex output keeps its current model handling, and the router writes no `build_tier_escalated` or `build_tier_degraded` entry.
 
 Assemble canonical role instructions with:
 

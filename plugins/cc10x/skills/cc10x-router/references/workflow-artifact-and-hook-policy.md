@@ -75,7 +75,7 @@ Rules:
   - `checkpoint_type`
   - `exit_criteria`
   - `test_seams` — array of seam names the phase tests at. **Required for `build_scope=standard` with a plan** (the builder draws `TEST_SEAMS` from here and sets `SEAM_GATE_STATUS=confirmed`); optional (empty or omitted) for `build_scope=trivial` or direct/no-plan. **Legacy fallback:** a pre-2a saved plan whose phase omits `test_seams` is accepted — the builder sets `SEAM_GATE_STATUS=proposed` and proposes seams at BUILD_PREFLIGHT (same as direct/no-plan), and the next plan-save backfills `test_seams`.
-  - `build_tier` — optional: `sonnet` or `inherit`; absent means `inherit`. Written at BUILD preparation from the phase's `### Build Tier` line (`build-workflow.md` step 8). An artifact or plan without it resumes unchanged, and its builder is dispatched with no `model`.
+  - `build_tier` — optional: `sonnet` or `inherit`; absent means `inherit`. Written at BUILD preparation from the leading backticked word of the first non-blank line after the phase's `Build Tier` heading (`build-workflow.md` step 8). An artifact or plan without it resumes unchanged, and its builder is dispatched with no `model`.
 - Bright Data MCP and Octocode MCP are optional accelerators. Base CC10X installs must continue to work with built-in Claude Code tools only.
 - When optional user-configured Claude Code MCP servers are available, use the server names `brightdata` and `octocode` so the research agents can auto-detect them without prompt edits.
 - `capabilities` records the session-level research backend availability model:

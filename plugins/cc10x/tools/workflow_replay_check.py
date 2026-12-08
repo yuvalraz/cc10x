@@ -1030,13 +1030,15 @@ def check_build_scope_gate(fixture: dict[str, Any]) -> None:
 
 def build_tier_model(case: dict[str, Any]) -> str | None:
     """component-builder per-dispatch model: router SKILL.md §7 build tier + remediation ### Build tier escalation."""
-    if case.get("host") == "codex" or case.get("build_tier") != "sonnet":
+    # only a real Claude Agent dispatch takes a per-call model; build-finish counts toward no phase
+    if case.get("host") != "claude" or case.get("build_tier") != "sonnet" or case.get("phase") == "build-finish":
         return None
     if case["escalated"]:
         return "opus"
     if case["dispatch"] == "checkpoint":  # a checkpoint return's STATUS is not a verdict: keep the current model
         return "sonnet"
-    if case["after_non_pass"] or (case["dispatch"] == "remfix" and case["prior_phase_remfix_count"] >= 1):
+    non_pass = case["after_non_pass"] or case.get("last_return") in {"invalid_contract", "no_progress_checkpoint"}
+    if non_pass or (case["dispatch"] == "remfix" and case["prior_phase_remfix_count"] >= 1):
         return "opus"
     return "sonnet"
 
