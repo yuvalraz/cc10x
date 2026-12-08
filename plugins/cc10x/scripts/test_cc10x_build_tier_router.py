@@ -51,7 +51,9 @@ def test_remediation_build_tier_escalation_section():
     for needle in (
         "The router passes a per-dispatch `model` only under `### Build tier escalation` below; elsewhere change context or scope instead.",
         "on the Claude host with a real Agent dispatch that takes a per-call `model`",
-        "Under the Codex host (`codex/HOST.md`), the inline no-subagent fallback or any dispatch without a per-call `model`, nothing here applies: no `build_tier_*` entries are written",
+        "Under the Codex host (`codex/HOST.md`), the inline no-subagent fallback or any dispatch without a per-call `model`, nothing here applies: no `build_tier_escalated` or `build_tier_degraded` entries are written",
+        "A checkpoint return's `STATUS` is not a verdict, so it never triggers (a), except a second checkpoint with no progress, which (a) names;",
+        "A degrade wins over a sticky escalation for the model it degraded: after an opus degrade, later dispatches pass no `model` even though the phase has a `build_tier_escalated` entry.",
         "Escalate to an explicit `model: opus`",
         "including the REM-FIX rule 1a creates for that return, even when it is the phase's first",
         "the breaker counted 1 or more REM-FIX rounds for this phase before creating this one",
@@ -75,6 +77,7 @@ def test_remediation_build_tier_escalation_section():
         "Escalation changes the model of a cycle the breaker admitted, never the count.",
     ):
         assert needle in text, needle
+    assert "no `build_tier_*` entries are written" not in text  # build_tier_unknown is host-independent
 
 
 def test_policy_optional_build_tier_and_status_history_entries():
