@@ -1,7 +1,7 @@
 ---
 name: plan-gap-reviewer
 description: "Fresh read-only review of a saved plan when the router needs an anti-anchoring codebase check before plan finalization."
-model: sonnet
+model: inherit
 color: purple
 effort: high
 tools: Read, Grep, Glob, LSP
@@ -72,6 +72,7 @@ You are NOT checking style for its own sake. You are looking for gaps that would
    - No step requires a tool, permission, or API key the project does not have
    - Open decisions are labeled as such, not written as settled facts
    - On a PLAN-route plan, every phase carries `#### Input space`, `#### Failure modes` and `#### Touched surfaces`. A missing or incomplete table is a BLOCKING `missing_surfaces` finding: a phase without one of the three, or an Input space of `N/A: <reason>` on a phase that adds or changes a guard, parser, classifier or validator. A table heading with no data rows is BLOCKING. `N/A` under `#### Failure modes` or `#### Touched surfaces` is BLOCKING. `N/A: <reason>` is accepted only for Input space, and only on a phase that adds or changes no guard, parser, classifier or validator. A Touched surfaces table with no `Sweep:` command line is BLOCKING. A Touched surfaces table that omits a surface named in the phase's own Files/surfaces list is BLOCKING. A sweep hit listed as `checked, unchanged` with a short reason satisfies the sweep rule. A row cell, `Sweep:` argument or `N/A:` reason that still holds a bracketed placeholder copied unchanged from the planning template's `## Task Structure` is BLOCKING. Bracketed text inside backticks in a row is content, not a placeholder. Do not re-run the `Sweep:` command: its flags need a shell you do not have, and plan-review-gate re-runs every phase's `Sweep:` command with Bash inside the planner. Exempt: a `direct`-mode plan and a QA-route plan (`qa-plan-review`, `qa-plan-review-2`).
+   - On a PLAN-route plan, a phase whose `Build Tier` heading (any depth) is `sonnet` must pass every Sonnet-ready checklist item: (1) exact files, each with a line range or a named anchor; (2) the symbols to touch, by name; (3) contracts verbatim: signatures, schemas, response shapes, pinned lines; (4) concrete test cases, each input with its expected output; (5) exit criteria a command can check; (6) no open decisions and no "choose between" wording. A `sonnet` phase that fails one is a BLOCKING `hidden_assumptions` finding naming the phase and the failed item, because its builder would have to make the design call. A phase with `inherit` or no `Build Tier` heading is never a finding for its tier. Exempt: a `direct`-mode plan and a QA-route plan (`qa-plan-review`, `qa-plan-review-2`).
 6. If no meaningful issues remain, return `PASS`.
 7. If issues exist, return `FINDINGS` with tight, machine-usable categories.
 
@@ -93,6 +94,7 @@ Example findings (use as calibration, not exhaustive):
 - `missing_surfaces`: Phase 3 changes a validator but its `#### Input space` reads `N/A: docs only` (BLOCKING)
 - `execution_order_issues`: Phase 2 imports a module that Phase 3 creates
 - `hidden_assumptions`: Plan assumes Redis is available but no Redis config exists in the repo
+- `hidden_assumptions`: Phase 2 has `Build Tier: sonnet` but its brief says "choose between a flag and a config key" (BLOCKING)
 - `under_scoped_integrations`: Plan adds an API route but does not update the route index or OpenAPI spec
 - `open_decisions_presented_as_settled`: Plan states "use PostgreSQL" but no prior decision or user preference supports this
 
