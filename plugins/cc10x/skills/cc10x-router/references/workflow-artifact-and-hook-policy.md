@@ -75,6 +75,7 @@ Rules:
   - `checkpoint_type`
   - `exit_criteria`
   - `test_seams` — array of seam names the phase tests at. **Required for `build_scope=standard` with a plan** (the builder draws `TEST_SEAMS` from here and sets `SEAM_GATE_STATUS=confirmed`); optional (empty or omitted) for `build_scope=trivial` or direct/no-plan. **Legacy fallback:** a pre-2a saved plan whose phase omits `test_seams` is accepted — the builder sets `SEAM_GATE_STATUS=proposed` and proposes seams at BUILD_PREFLIGHT (same as direct/no-plan), and the next plan-save backfills `test_seams`.
+  - `build_tier` — optional: `sonnet` or `inherit`; absent means `inherit`. Written at BUILD preparation from the phase's `### Build Tier` line (`build-workflow.md` step 8). An artifact or plan without it resumes unchanged, and its builder is dispatched with no `model`.
 - Bright Data MCP and Octocode MCP are optional accelerators. Base CC10X installs must continue to work with built-in Claude Code tools only.
 - When optional user-configured Claude Code MCP servers are available, use the server names `brightdata` and `octocode` so the research agents can auto-detect them without prompt edits.
 - `capabilities` records the session-level research backend availability model:
@@ -206,6 +207,7 @@ Workflow event log:
   - `topology_resolved` (QA step 0b, after the topology record is recalled; `match`, `slug`)
   - `topology_written` (QA topology gate step 6 and the memory-finalize write; `status` is `confirmed`, `executed` or `skipped`)
 - `finding_dropped` is a `status_history` entry (post-verifier finding validation, `SKILL.md` §12), not an event-log type.
+- `build_tier_escalated`, `build_tier_degraded` and `build_tier_unknown` are `status_history` entries (`references/remediation-and-research.md` `### Build tier escalation`, `build-workflow.md` step 8), not event-log types.
 - Event types a hook appends to this log:
   - `compact_occurred` (PostCompact)
   - `artifact_mutated` (PostToolUse fallback append when the router logged no matching entry)

@@ -1028,6 +1028,19 @@ def check_build_scope_gate(fixture: dict[str, Any]) -> None:
     )
 
 
+def build_tier_model(case: dict[str, Any]) -> str | None:
+    """component-builder per-dispatch model: router SKILL.md §7 build tier + remediation ### Build tier escalation."""
+    if case.get("host") == "codex" or case.get("build_tier") != "sonnet":
+        return None
+    if case["escalated"]:
+        return "opus"
+    if case["dispatch"] == "checkpoint":  # a checkpoint return's STATUS is not a verdict: keep the current model
+        return "sonnet"
+    if case["after_non_pass"] or (case["dispatch"] == "remfix" and case["prior_phase_remfix_count"] >= 1):
+        return "opus"
+    return "sonnet"
+
+
 def check_build_remediation_loop(fixture: dict[str, Any]) -> None:
     remfix = fixture["relevant_tasks"]["completed_remfix"]
     require(remfix["kind"] == "remfix", "build-remediation-loop: wrong task kind")
@@ -1055,6 +1068,9 @@ def check_build_remediation_loop(fixture: dict[str, Any]) -> None:
         else:
             mode = "delta-pair" if case["substantive"] else "verifier"
         require(case["mode"] == mode, f"loop-quality: wrong closure scope: {case['name']}")
+    require(bool(quality.get("build_tier_cases")), "loop-quality: no build_tier cases")
+    for case in quality["build_tier_cases"]:
+        require(case["model"] == build_tier_model(case), f"loop-quality: wrong build-tier model: {case['name']}")
 
 
 def check_debug_fixed(fixture: dict[str, Any]) -> None:

@@ -51,6 +51,20 @@
       {"name": "related-fix", "prior_full_review": true, "substantive": true, "widened": false, "mode": "delta-pair"},
       {"name": "new-contract", "prior_full_review": true, "substantive": true, "widened": true, "mode": "whole-pair"},
       {"name": "missing-prior-coverage", "prior_full_review": false, "substantive": false, "widened": false, "mode": "whole-pair"}
+    ],
+    "build_tier_cases": [
+      {"name": "untagged phase: no model (flag-off parity)", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": null},
+      {"name": "inherit: no model", "build_tier": "inherit", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": null},
+      {"name": "unknown value reads as inherit", "build_tier": "haiku", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": null},
+      {"name": "sonnet first build", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": "sonnet"},
+      {"name": "sonnet first REM-FIX after a review finding stays on sonnet", "build_tier": "sonnet", "dispatch": "remfix", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "claude", "model": "sonnet"},
+      {"name": "sonnet first REM-FIX for a builder non-PASS escalates", "build_tier": "sonnet", "dispatch": "remfix", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": "opus"},
+      {"name": "sonnet second REM-FIX escalates", "build_tier": "sonnet", "dispatch": "remfix", "prior_phase_remfix_count": 1, "after_non_pass": false, "escalated": false, "host": "claude", "model": "opus"},
+      {"name": "sonnet re-dispatch after a non-PASS return escalates", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": "opus"},
+      {"name": "escalated phase stays on opus after resume", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": true, "host": "claude", "model": "opus"},
+      {"name": "inherit second REM-FIX never escalates", "build_tier": "inherit", "dispatch": "remfix", "prior_phase_remfix_count": 1, "after_non_pass": false, "escalated": false, "host": "claude", "model": null},
+      {"name": "codex host ignores build_tier", "build_tier": "sonnet", "dispatch": "initial", "prior_phase_remfix_count": 0, "after_non_pass": false, "escalated": false, "host": "codex", "model": null},
+      {"name": "sonnet checkpoint continuation keeps sonnet even when the checkpoint return carried STATUS: FAIL", "build_tier": "sonnet", "dispatch": "checkpoint", "prior_phase_remfix_count": 0, "after_non_pass": true, "escalated": false, "host": "claude", "model": "sonnet"}
     ]
   },
   "expected": {

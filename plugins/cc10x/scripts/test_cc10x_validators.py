@@ -69,6 +69,7 @@ def test_replay_check_reads_the_overridden_root(tmp_path):
     ("finding_cases", "required", False),
     ("budget_cases", "admit", False),
     ("closure_cases", "mode", "whole-pair"),
+    ("build_tier_cases", "model", "sonnet"),
 ])
 def test_loop_quality_replay_rejects_wrong_decision(tmp_path, group, key, value):
     root = make_tree(tmp_path)

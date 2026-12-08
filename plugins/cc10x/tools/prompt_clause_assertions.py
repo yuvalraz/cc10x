@@ -2941,7 +2941,7 @@ ASSERTIONS = [
         SKILLS / "cc10x-router" / "SKILL.md",
         contains_all(
             "ADVISORY — for humans tuning frontmatter; the router does not act on this table at dispatch time.",
-            "The Agent tool accepts a per-invocation `model` that outranks frontmatter, but the router passes none: model selection stays in agent frontmatter.",
+            "The Agent tool accepts a per-invocation `model` that outranks frontmatter. The router passes one only for a build-tier phase's `component-builder` (next paragraph); every other dispatch passes none: model selection stays in agent frontmatter.",
             "never edit a gating agent's",
             "frontmatter below mid-tier — the cheapest tier rubber-stamps",
             "never downgrade a gating role to save tokens, including under `JUST_GO`",
