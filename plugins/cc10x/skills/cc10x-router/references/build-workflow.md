@@ -63,6 +63,7 @@ The orchestration state dir (`.cc10x/`) and the workflow artifacts STAY at `CLAU
    - `checkpoint_type`
    - `exit_criteria`
    - `test_seams` — array of seam names the phase will test at. **Required for `build_scope=standard` with a plan**; the builder draws `TEST_SEAMS` from here and sets `SEAM_GATE_STATUS` accordingly. Optional (empty or omitted) for `build_scope=trivial` or direct/no-plan builds (builder proposes at BUILD_PREFLIGHT or sets `not_applicable`).
+   - `build_tier` — optional: the leading backticked word of the first non-blank line after the phase's `Build Tier` heading (any depth); the ` — reason` tail is ignored; a missing heading leaves the field absent, which means `inherit`. Only lowercase `sonnet` and `inherit` are values; any other value is stored as `inherit` and appends `{event: "build_tier_unknown", phase_id, value}` to `status_history`. It selects only the `component-builder` dispatch model (`SKILL.md` §7 `### Per-role model-tier policy`) and never changes the task graph, the gates or another agent's model.
 9. Initialize workflow `proof_status` to `gaps_found` until the current phase is independently verified.
 10. Clarify missing requirements before builder only when the plan and memory do not already answer them.
 11. Persist pre-answered clarifications in `activeContext.md ## Decisions` using `Build clarification [{topic}]: {answer}`.

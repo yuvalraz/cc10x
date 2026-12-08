@@ -58,11 +58,24 @@ The final substantive revision must have independent review and verification bef
 When an agent returns `BLOCKED` (or a fix attempt fails), the circuit breaker only BOUNDS the loop — it does not improve it. Re-dispatching the SAME agent with the SAME model on the SAME unchanged input just burns a circuit-breaker cycle and produces the same failure. Before any re-dispatch, the router MUST change at least one input:
 
 1. Provide missing context — supply the file/spec/decision the agent said it lacked.
-2. Escalate the model tier — re-dispatch on a more capable model when the task needs more reasoning (only where the mechanism allows; per the router's model-tier policy the model comes from agent frontmatter, so when per-dispatch selection is unavailable change context or scope instead).
+2. Escalate the model tier — re-dispatch on a more capable model when the task needs more reasoning. The router passes a per-dispatch `model` only under `### Build tier escalation` below; elsewhere change context or scope instead.
 3. Shrink the task scope — split an oversized task into smaller, completable pieces.
 4. Escalate to the human — if the plan itself is wrong, stop and ask; do not loop.
 
 NEVER re-dispatch the same agent with the same model on the same unchanged input. If the agent said it is stuck, something must change. This complements (does not replace) the circuit breaker (see `### Circuit breaker`).
+
+### Build tier escalation
+
+Applies only to `component-builder` on a phase whose `build_tier` is `sonnet` (`SKILL.md` §7 `### Per-role model-tier policy`), on the Claude host with a real Agent dispatch that takes a per-call `model`. Under the Codex host (`codex/HOST.md`), the inline no-subagent fallback or any dispatch without a per-call `model`, nothing here applies: no `build_tier_*` entries are written, and the changed input `### Change-something-before-re-dispatch` requires comes from context or scope.
+
+- Escalate to an explicit `model: opus` when the router (a) re-dispatches the builder for that phase after its Sonnet builder returned a non-PASS (`STATUS: FAIL`, `PHASE_STATUS: blocked`, non-empty `BLOCKED_ITEMS`, `PHASE_STATUS: partial` on any non-checkpoint return but the dispute-only one, or any return the router treats as invalid, incomplete, missing or `BLOCKED`: a malformed or missing contract, a PASS the `component-builder` contract row rejects, `REQUIRES_REMEDIATION` or `REMEDIATION_NEEDED` set, no output, a second checkpoint with no progress, handled as `BLOCKED` per `SKILL.md`), including the REM-FIX rule 1a creates for that return, even when it is the phase's first; or (b) dispatches a REM-FIX for which the breaker counted 1 or more REM-FIX rounds for this phase before creating this one. Count those rounds as `### Circuit breaker` does, without this REM-FIX's own round: its `remediation_history` entry and its `remediation_created` event, both appended when its task is created. The first REM-FIX that follows a reviewer, hunter or verifier finding stays on Sonnet. The model change is the changed input `### Change-something-before-re-dispatch` requires; never retry on Sonnet with unchanged input.
+- The dispute-only return (`STATUS: PASS` with `PHASE_STATUS: partial`, every dispatched finding in `FINDING_DISPUTED`; `workflow-artifact-and-hook-policy.md` `component-builder` row) is a PASS, not a non-PASS: it never escalates.
+- A checkpoint continuation (`SKILL.md` "A checkpoint return is not a failure": a fresh agent of the same role with the state-note path) keeps the phase's current model: `model: sonnet`, or `model: opus` once escalated. A checkpoint return's `STATUS` is not a verdict, so it never triggers (a), and it appends no `remediation_history` entry, so it adds no round to (b).
+- On escalation append `{event: "build_tier_escalated", phase_id, reason}` to `status_history`; for a REM-FIX rule 1a creates under (a), append it when that REM-FIX is created, so a resume before its dispatch still escalates. Once a phase has that entry, every later `component-builder` dispatch for it passes `model: opus`, including after resume.
+- If the Agent call rejects `model: sonnet`, re-dispatch once with no `model` and append `{event: "build_tier_degraded", phase_id, reason}` to `status_history`: a sanctioned degrade to the pre-build-tier dispatch. If it rejects `model: opus`, never drop the model silently: append `{event: "build_tier_degraded", phase_id, reason, to: "inherit"}`, tell the user in one line, and re-dispatch with no `model` only when the session model is not Sonnet; otherwise stop the phase as blocked for the user. After either degrade, every later `component-builder` dispatch for that phase passes no `model`.
+- A phase whose `build_tier` is `inherit` or absent never escalates; its builder dispatch carries no `model`.
+- A `phase:build-finish` REM-FIX (the fix wave of `build-workflow.md` `### Final whole-branch review`) counts toward no phase, so it has no `build_tier` and its builder dispatch carries no `model`.
+- The breaker still asks before the second REM-FIX. Escalation changes the model of a cycle the breaker admitted, never the count.
 
 ### Rule matrix
 

@@ -353,7 +353,9 @@ Only create child tasks after the workflow artifact exists and the read-back pas
 
 ### Per-role model-tier policy
 
-The Agent tool accepts a per-invocation `model` that outranks frontmatter, but the router passes none: model selection stays in agent frontmatter. Two live rules: (1) never edit a gating agent's (`code-reviewer`, `integration-verifier`, `plan-gap-reviewer`) frontmatter below mid-tier — the cheapest tier rubber-stamps; (2) never downgrade a gating role to save tokens, including under `JUST_GO`.
+The Agent tool accepts a per-invocation `model` that outranks frontmatter. The router passes one only for a build-tier phase's `component-builder` (next paragraph); every other dispatch passes none: model selection stays in agent frontmatter. Two live rules: (1) never edit a gating agent's (`code-reviewer`, `integration-verifier`, `plan-gap-reviewer`) frontmatter below mid-tier — the cheapest tier rubber-stamps; (2) never downgrade a gating role to save tokens, including under `JUST_GO`.
+
+**Build tier — the one per-dispatch `model`.** When the router dispatches `component-builder` for a planned phase (`build-implement`, or a BUILD `kind:remfix` it runs), it reads that phase's `normalized_phases[].build_tier`: `sonnet` passes `model: sonnet`; `inherit`, an absent field or any other value passes no `model`, exactly as before build tiers existed. A `phase:build-finish` REM-FIX counts toward no phase and passes no `model`. Escalation to `model: opus`, checkpoint continuations and the degrade path are in `references/remediation-and-research.md` `### Build tier escalation`. No other agent gets a per-dispatch `model`, and the Codex adapter ignores `build_tier`.
 
 ADVISORY — for humans tuning frontmatter; the router does not act on this table at dispatch time. Tiers are abstract: `cheap` (small/fast), `standard` (mid), `capable` (frontier).
 
@@ -371,7 +373,7 @@ ADVISORY — for humans tuning frontmatter; the router does not act on this tabl
 | `qa-harness-builder` (`MODE: preflight`) | standard | Measurement, not design — but it must never round a `BLOCKED` up to a `PASS`, so not `cheap`. **Guidance only:** the agent ships one `model:` for both modes and the router passes no per-dispatch model (see the note below), so no tier is actually applied here. |
 | `qa-executor` (produces the QA verdict) | capable | Last line before "the feature works"; must not round BLOCKED up to PASS. |
 
-cc10x ships `model: haiku` on `doc-syncer` (safely mechanical) and `model: inherit` everywhere else so the user's session model choice is respected. Never claim a tier was applied that frontmatter did not set.
+cc10x ships `model: haiku` on `doc-syncer` (safely mechanical), `model: sonnet` on `code-reviewer` and `failure-hunter` (the standard floor), and `model: inherit` everywhere else so the user's session model choice is respected. Never claim a tier was applied that frontmatter or a phase's build tier did not set.
 
 Reviewer floor, restated for the amendment lane (a restatement, not a relaxation): the amendment lane (`REVIEW_MODE: amendment`) reads less text than a fresh pass, but it is **scope-cheap, never tier-cheap** — a narrower brief is not a licence for a cheaper model, and it gets no exemption from rule (1) above or from the `capable` row for `plan-gap-reviewer`.
 
