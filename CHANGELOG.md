@@ -1,5 +1,11 @@
 # Changelog
 
+## [12.12.1] - 2026-12-24
+
+### PR evidence from the CLI
+
+- **BUILD's `PR` finishing option publishes evidence to the PR.** When the change shows in a UI or the verifier captured screenshots, recordings or a report, the router publishes them with `gh pr-artifact publish <pr-url> evidence.md --name Evidence --attach <file>` (the `github/gh-pr-artifact` extension, in preview), so they show in the PR's Artifacts tab. Without the extension, or when it fails, it says so and puts text evidence in the PR body.
+
 ## [12.12.0] - 2026-12-08
 
 ### Sonnet build tier
